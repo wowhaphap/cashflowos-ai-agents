@@ -10,7 +10,7 @@ import {
   downloadFileBytes,
 } from '@/lib/telegram'
 import { loadTurns, appendTurn, bumpDailyCounter } from '@/lib/bot-memory'
-import { getRecords, rm, todayISO } from '@/lib/records'
+import { getRecords, rm, todayISO, TZ } from '@/lib/records'
 import { claim, executeClaimed, summarizeResult, undoAction, runAutopilot, proposeAndNotify } from '@/lib/actions'
 import { readImage, type VisionResult } from '@/lib/vision'
 import { BOT_TOOLS, runBotTool } from '@/lib/bot-tools'
@@ -345,7 +345,7 @@ async function answerWithTools(chatId: number, text: string, apiKey: string): Pr
     // This is CONTEXT ONLY. The rules below are absolute and come after it on
     // purpose, so nothing in the business profile can widen what Jarvis may do.
     jarvisIdentity() +
-    `TODAY is ${todayISO()} (${new Date().toLocaleDateString('en-MY', { weekday: 'long', timeZone: 'Asia/Kuala_Lumpur' })}). ` +
+    `TODAY is ${todayISO()} (${new Date().toLocaleDateString('en-SG', { weekday: 'long', timeZone: TZ })}, Singapore time). ` +
     `Resolve relative dates ("Friday", "next week") from TODAY, always in the future.\n` +
     `You have READ tools (cash, funnel/pipeline, leads, invoices/owed, tasks, content, follow-ups, ` +
     `triage) and ACTION tools that DO things. Chain tools when useful (e.g. who_to_followup → ` +

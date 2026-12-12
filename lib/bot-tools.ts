@@ -1,6 +1,6 @@
 import 'server-only'
 import type { Rec } from './records'
-import { rm, todayISO, getFunnel } from './records'
+import { rm, todayISO, daysFromTodayISO, sgDateISO, getFunnel } from './records'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Jarvis bot's HANDS. Instead of dumping your whole table into the prompt,
@@ -314,7 +314,7 @@ export function runBotTool(name: string, input: any, rows: Rec[]): string {
       const today = todayISO()
       const window: 'today' | 'week' | 'all' =
         input?.window === 'today' || input?.window === 'all' ? input.window : 'week'
-      const weekAhead = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
+      const weekAhead = daysFromTodayISO(7)
       const openTasks = rows.filter(r => r.category === 'task' && !PAID.has((r.status || '').toLowerCase()))
       const picked = openTasks.filter(r => {
         if (window === 'all') return true
@@ -357,7 +357,7 @@ export function runBotTool(name: string, input: any, rows: Rec[]): string {
       const out = people
         .map(r => {
           // Accept either meta key — last_contact (new) or last_touch (V1/real data).
-          const last = r.meta?.last_contact || r.meta?.last_touch || r.created_at?.slice(0, 10) || null
+          const last = r.meta?.last_contact || r.meta?.last_touch || (r.created_at ? sgDateISO(new Date(r.created_at)) : null) || null
           const days = last ? Math.floor((today - Date.parse(last)) / 86_400_000) : 999
           return {
             name: r.meta?.customer || r.title,

@@ -1,5 +1,5 @@
 import { supabase, supabaseConfigured } from '@/lib/supabase'
-import { rm } from '@/lib/records'
+import { rm, fmtDateTime } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import ApproveButtons from '@/app/_components/ApproveButtons'
 
@@ -125,7 +125,7 @@ export default async function Approvals() {
               )}
             </p>
             <p className="ac-role">
-              From <b>{p.agent_key}</b> · proposed {new Date(p.proposed_at).toLocaleString('en-MY')}
+              From <b>{p.agent_key}</b> · proposed {fmtDateTime(p.proposed_at)}
             </p>
             {p.expired ? (
               <p className="ac-lastrun">This one timed out — it can no longer be approved. Ask the robot to propose again.</p>
@@ -155,7 +155,7 @@ export default async function Approvals() {
           <tbody>
             {history.map((h, i) => (
               <tr key={i}>
-                <td data-label="When">{new Date(h.when).toLocaleString('en-MY')}</td>
+                <td data-label="When">{fmtDateTime(h.when)}</td>
                 <td data-label="Robot">{h.agent}</td>
                 <td data-label="What">{h.note}</td>
                 <td data-label="Outcome">

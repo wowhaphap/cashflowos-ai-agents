@@ -1,4 +1,5 @@
 import { supabase, supabaseConfigured } from '@/lib/supabase'
+import { fmtDate } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 
 // 🔒 Don't edit — this keeps your robot safe.
@@ -122,7 +123,7 @@ export default async function Vault() {
                   {prettySize(c.size_bytes)}
                   {c.record_id ? ' · linked to a record' : ''}
                 </p>
-                <p className="vm-date">{new Date(c.created_at).toLocaleDateString('en-MY')}</p>
+                <p className="vm-date">{fmtDate(c.created_at)}</p>
               </div>
             </div>
           ))}

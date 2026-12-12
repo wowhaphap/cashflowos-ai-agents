@@ -48,8 +48,25 @@ export const m = (r: Rec, k: string) => {
 // Format a number as Malaysian Ringgit for display.
 export const rm = (n: number) => 'RM ' + Number(n || 0).toLocaleString('en-MY')
 
-// Today as YYYY-MM-DD (for due-date comparisons + seeds).
-export const todayISO = () => new Date().toISOString().slice(0, 10)
+// 🇸🇬 The business clock. Every "today", due date and displayed time uses
+// Singapore time (UTC+8), never the server's UTC clock.
+export const TZ = 'Asia/Singapore'
+
+// A date (default: now) as YYYY-MM-DD on the Singapore calendar.
+export const sgDateISO = (d: Date = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+
+// Today as YYYY-MM-DD in Singapore (for due-date comparisons + seeds).
+export const todayISO = () => sgDateISO()
+
+// YYYY-MM-DD in Singapore, n days from today (negative = past).
+export const daysFromTodayISO = (n: number) => sgDateISO(new Date(Date.now() + n * 86_400_000))
+
+// Display helpers, always in Singapore time.
+export const fmtDateTime = (v: string | number | Date) =>
+  new Date(v).toLocaleString('en-SG', { timeZone: TZ })
+export const fmtDate = (v: string | number | Date) =>
+  new Date(v).toLocaleDateString('en-SG', { timeZone: TZ })
 
 // How many proposals are waiting for a YES right now (status 'proposed', unexpired).
 // Powers the 🙋 sidebar badge. Returns 0 before Supabase is wired (no hang).

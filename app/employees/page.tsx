@@ -1,5 +1,6 @@
 import { AGENTS } from '@/agents/registry'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
+import { fmtDateTime } from '@/lib/records'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,7 +60,7 @@ export default async function Employees() {
             <p className="ac-role">{a.autonomyNote}</p>
             <p className="ac-lastrun">
               {run
-                ? `Last run: ${new Date(run.when).toLocaleString('en-MY')}`
+                ? `Last run: ${fmtDateTime(run.when)}`
                 : 'Last run: — (this robot hasn’t done anything yet)'}
             </p>
           </div>
