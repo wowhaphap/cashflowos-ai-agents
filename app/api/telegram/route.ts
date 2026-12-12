@@ -18,6 +18,8 @@ import { BOT_ACTION_TOOLS, ACTION_TOOL_NAMES, runBotAction } from '@/lib/bot-act
 import { SCHEDULED } from '@/agents/registry'
 import { jarvisIdentity, jarvisName } from '@/jarvis/config'
 import { logRun } from '@/lib/runs'
+import { allowedCategories, getUserByTelegram, userCount } from '@/lib/auth'
+import { TABS, canEdit, canView, type Perms, type TabKey } from '@/lib/tabs'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Telegram brain + hands. This ONE webhook does three jobs:
@@ -30,19 +32,39 @@ import { logRun } from '@/lib/runs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60 // the approve path files rows; give it headroom
 
-// Who may talk to this bot. FAIL CLOSED: an empty allowlist = "not set up yet" =
-// nobody is authorized, forcing you to add your own Telegram id first.
-const ALLOWED = (process.env.TELEGRAM_ALLOWED_USER_IDS || '')
+// Who may talk to this bot: people with an active 43 Office login whose
+// Telegram ID is set in Admin. Their tab rights decide what the bot shows and does.
+// Before the first login exists, the old TELEGRAM_ALLOWED_USER_IDS list still works
+// (as full access) so the bot never goes dark during setup. FAIL CLOSED otherwise.
+const ENV_ALLOWED = (process.env.TELEGRAM_ALLOWED_USER_IDS || '')
   .split(',')
   .map(s => s.trim())
   .filter(Boolean)
 
-const isAllowed = (id: unknown) => ALLOWED.length > 0 && ALLOWED.includes(String(id))
+type BotUser = { name: string; isAdmin: boolean; perms: Perms; cats: Set<string> | null }
 
-// The owner (for /undo). If OWNER_CHAT_ID is set, only they may undo; otherwise any
-// allowed user can. Either way the caller is already through the allowlist.
-const OWNER = (process.env.OWNER_CHAT_ID || '').trim()
-const isOwner = (id: unknown) => (OWNER ? String(id) === OWNER : isAllowed(id))
+async function botUser(tgId: unknown): Promise<BotUser | null> {
+  const n = await userCount()
+  if (n <= 0) {
+    return ENV_ALLOWED.includes(String(tgId)) ? { name: '', isAdmin: true, perms: {}, cats: null } : null
+  }
+  const u = await getUserByTelegram(tgId)
+  if (!u) return null
+  return { name: u.name, isAdmin: u.is_admin, perms: u.perms, cats: u.is_admin ? null : allowedCategories(u) }
+}
+
+const notLinked = (id: unknown) =>
+  `Not authorized. Your Telegram ID is <code>${id}</code>. Ask your admin to add it to your user in 43 Office → Admin.`
+
+// Which tab's Edit right each bot action needs.
+const ACTION_TAB: Record<string, TabKey> = {
+  log_expense: 'cash-out',
+  add_task: 'tasks',
+  add_lead: 'leads',
+  log_cash_in: 'cash-in',
+  mark_invoice_paid: 'cash-in',
+  update_lead_status: 'leads',
+}
 
 // The autonomy dial (§7b): spend AT or UNDER this auto-files (🟢); OVER it asks
 // first (🟡). Read at call time so a Vercel env change takes effect on redeploy.
@@ -83,7 +105,7 @@ export async function GET() {
     botTokenSet: !!process.env.TELEGRAM_BOT_TOKEN,
     webhookSecretSet: !!process.env.TELEGRAM_WEBHOOK_SECRET,
     anthropicKeySet: !!process.env.ANTHROPIC_API_KEY,
-    allowedUsers: ALLOWED.length,
+    allowedUsers: ENV_ALLOWED.length,
   })
 }
 
@@ -142,9 +164,14 @@ async function handleCallback(cb: any): Promise<Response> {
   const messageId = cb.message?.message_id
   const data: string = cb.data || ''
 
-  // Allowlist on the TAPPER's id — fail closed, and echo the id so they can add it.
-  if (!isAllowed(fromId)) {
+  // The TAPPER must have a login with Edit rights on Approvals — fail closed.
+  const who = await botUser(fromId)
+  if (!who) {
     await answerCallbackQuery(cbId, `Not authorized (your id: ${fromId})`)
+    return Response.json({ ok: true })
+  }
+  if (!canEdit(who, 'approvals')) {
+    await answerCallbackQuery(cbId, 'You can view but not approve. Ask an admin.')
     return Response.json({ ok: true })
   }
 
@@ -199,12 +226,10 @@ async function handleCallback(cb: any): Promise<Response> {
 async function handleMessage(msg: any): Promise<Response> {
   const chatId = msg.chat?.id
 
-  // Allowlist on the sender — fail closed, echo the id.
-  if (!isAllowed(msg.from?.id)) {
-    await sendMessage(
-      chatId,
-      `Not authorized. Your Telegram id is ${msg.from?.id} — add it to TELEGRAM_ALLOWED_USER_IDS, then redeploy.`,
-    )
+  // The sender must have an active login linked to this Telegram ID — fail closed.
+  const who = await botUser(msg.from?.id)
+  if (!who) {
+    await sendMessage(chatId, notLinked(msg.from?.id))
     return Response.json({ ok: true })
   }
 
@@ -216,6 +241,10 @@ async function handleMessage(msg: any): Promise<Response> {
   // would duplicate the proposal). after() from next/server behaves the same in
   // `next dev` and prod (waitUntil from @vercel/functions does not).
   if (msg.photo || msg.document) {
+    if (!canEdit(who, 'vault')) {
+      await sendMessage(chatId, "You don't have Edit rights on the Vault, so I can't file photos or documents for you.")
+      return Response.json({ ok: true })
+    }
     after(() =>
       runVaultPipeline(msg).catch(e => console.error('[CFO] vault pipeline threw:', e)),
     )
@@ -233,8 +262,8 @@ async function handleMessage(msg: any): Promise<Response> {
   // /undo-<id>  (also accepts "/undo <id>") — owner-only soft reversal.
   const undoMatch = text.match(/^\/undo[-_\s]+(\d+)/i)
   if (undoMatch) {
-    if (!isOwner(msg.from?.id)) {
-      await sendMessage(chatId, 'Only the owner can undo an action.')
+    if (!who.isAdmin) {
+      await sendMessage(chatId, 'Only an admin can undo an action.')
       return Response.json({ ok: true })
     }
     const res = await undoAction(Number(undoMatch[1]))
@@ -251,6 +280,10 @@ async function handleMessage(msg: any): Promise<Response> {
     const agent = SCHEDULED.find(
       a => a.key === asked || a.key.replace(/-/g, '') === asked.replace(/-/g, ''),
     )
+    if (agent && !canEdit(who, 'approvals')) {
+      await sendMessage(chatId, 'Running robots needs Edit rights on Approvals. Ask an admin.')
+      return Response.json({ ok: true })
+    }
     if (agent) {
       await sendMessage(chatId, `🤖 Running <b>${agent.label}</b> now…`)
       after(() =>
@@ -269,7 +302,7 @@ async function handleMessage(msg: any): Promise<Response> {
     return Response.json({ ok: true })
   }
 
-  const answer = await answerWithTools(chatId, text, apiKey)
+  const answer = await answerWithTools(chatId, text, apiKey, who)
   await appendTurn(chatId, text, answer)
   await sendMessage(chatId, answer)
   return Response.json({ ok: true })
@@ -336,8 +369,19 @@ async function runAgentNow(
 // frustrated / out-of-scope / failed-twice ⇒ we log an 'escalated' run and hand
 // off, instead of inventing an answer.
 // ============================================================
-async function answerWithTools(chatId: number, text: string, apiKey: string): Promise<string> {
-  const rows = await getRecords()
+async function answerWithTools(chatId: number, text: string, apiKey: string, who: BotUser): Promise<string> {
+  // Only the records this person's tabs allow ever reach the model.
+  const allRows = await getRecords()
+  const rows = who.cats ? allRows.filter(r => who.cats!.has(r.category ?? '')) : allRows
+  const seeMoney = canView(who, 'cash-in') && canView(who, 'cash-out')
+  const readTools = BOT_TOOLS.filter(t => t.name !== 'get_cash_summary' || seeMoney)
+  const actTools = BOT_ACTION_TOOLS.filter(t => canEdit(who, ACTION_TAB[t.name] ?? 'approvals'))
+  const visibleTabs = TABS.filter(t => canView(who, t.key)).map(t => t.label)
+  const access = who.isAdmin
+    ? `You're talking to ${who.name || 'the owner'}, an Admin with full access.\n`
+    : `You're talking to ${who.name || 'a team member'}. They may only see: ${visibleTabs.join(', ') || 'nothing'}. ` +
+      `If they ask about anything else (e.g. money when Cash In/Out is not listed), say politely that they don't have access and to ask an admin. ` +
+      `Only use the tools you have; never reveal data outside their access.\n`
   const recent = await loadTurns(chatId)
 
   const system =
@@ -345,6 +389,7 @@ async function answerWithTools(chatId: number, text: string, apiKey: string): Pr
     // This is CONTEXT ONLY. The rules below are absolute and come after it on
     // purpose, so nothing in the business profile can widen what Jarvis may do.
     jarvisIdentity() +
+    access +
     `TODAY is ${todayISO()} (${new Date().toLocaleDateString('en-SG', { weekday: 'long', timeZone: TZ })}, Singapore time). ` +
     `Resolve relative dates ("Friday", "next week") from TODAY, always in the future.\n` +
     `You have READ tools (cash, funnel/pipeline, leads, invoices/owed, tasks, content, follow-ups, ` +
@@ -375,7 +420,7 @@ async function answerWithTools(chatId: number, text: string, apiKey: string): Pr
         model: 'claude-haiku-4-5',
         max_tokens: 1024,
         system,
-        tools: [...BOT_TOOLS, ...BOT_ACTION_TOOLS] as any,
+        tools: [...readTools, ...actTools] as any,
         messages,
       })
 
@@ -411,7 +456,12 @@ async function answerWithTools(chatId: number, text: string, apiKey: string): Pr
       messages.push({ role: 'assistant', content: res.content })
       const toolResults: Anthropic.ToolResultBlockParam[] = await Promise.all(
         toolUses.map(async t => {
-          const out = ACTION_TOOL_NAMES.has(t.name)
+          const allowed = ACTION_TOOL_NAMES.has(t.name)
+            ? actTools.some(a => a.name === t.name)
+            : readTools.some(a => a.name === t.name)
+          const out = !allowed
+            ? JSON.stringify({ status: 'denied', message: 'This person does not have access to that.' })
+            : ACTION_TOOL_NAMES.has(t.name)
             ? await runBotAction(t.name, t.input, { chatId, thresholdRM: threshold(), rows })
             : runBotTool(t.name, t.input, rows)
           return {

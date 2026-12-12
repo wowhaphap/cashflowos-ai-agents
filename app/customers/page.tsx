@@ -1,5 +1,6 @@
 import { getRecords, m, rm, type Rec } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +16,7 @@ function owes(r: Rec): number {
 }
 
 export default async function Customers() {
+  const me = await requireTab('customers')
   const rows = await getRecords()
   const customers = rows.filter(r => r.category === 'customer')
 
@@ -23,7 +25,7 @@ export default async function Customers() {
 
   return (
     <>
-      <h1 className="ph">Customers 🤝</h1>
+      <h1 className="ph">Customers</h1>
       <p className="cap">Who's bought — what they owe, last touch, next action.</p>
 
       {customers.length === 0 ? (

@@ -5,10 +5,12 @@
 import { getRecords, rm, m, todayISO } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 export default async function CashOut() {
+  const me = await requireTab('cash-out')
   const all = await getRecords()
   const rows = all.filter(r => r.category === 'cash_out')
 
@@ -26,7 +28,7 @@ export default async function CashOut() {
 
   return (
     <>
-      <h1 className="ph">Cash Out 🧾</h1>
+      <h1 className="ph">Cash Out</h1>
       <p className="cap">Money going out — including receipts your robot files for you.</p>
 
       <div className="grid">

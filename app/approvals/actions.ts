@@ -13,14 +13,24 @@ import { revalidatePath } from 'next/cache'
 import { claim, executeClaimed, summarizeResult } from '@/lib/actions'
 import { editMessageReplyMarkup, sendMessage } from '@/lib/telegram'
 import { logRun } from '@/lib/runs'
+import { getCurrentUser, toPublic } from '@/lib/auth'
+import { canEdit } from '@/lib/tabs'
 
-// In-app decisions are made by the owner. Stamp their chat id if we know it.
-const approverId = () => (process.env.OWNER_CHAT_ID ? Number(process.env.OWNER_CHAT_ID) : null)
+// Only signed-in people with Edit rights on Approvals may decide. Their linked
+// Telegram id (if any) is stamped as the approver.
+async function decider(): Promise<{ ok: true; id: number | null } | { ok: false }> {
+  const me = await getCurrentUser()
+  if (!me || !canEdit(toPublic(me), 'approvals')) return { ok: false }
+  return { ok: true, id: me.telegram_id ? Number(me.telegram_id) : null }
+}
+const DENIED = { ok: false, message: "You don't have Edit rights on Approvals." }
 // Strip the HTML tags summarizeResult() uses for Telegram, for a plain in-app toast.
 const plain = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')
 
 export async function approveAction(id: number): Promise<{ ok: boolean; message: string }> {
-  const claimed = await claim(id, approverId(), 'executing')
+  const who = await decider()
+  if (!who.ok) return DENIED
+  const claimed = await claim(id, who.id, 'executing')
   if (!claimed) {
     revalidatePath('/approvals')
     return { ok: false, message: 'Already handled — nothing changed.' }
@@ -45,7 +55,9 @@ export async function approveAction(id: number): Promise<{ ok: boolean; message:
 }
 
 export async function rejectAction(id: number): Promise<{ ok: boolean; message: string }> {
-  const claimed = await claim(id, approverId(), 'rejected')
+  const who = await decider()
+  if (!who.ok) return DENIED
+  const claimed = await claim(id, who.id, 'rejected')
   if (!claimed) {
     revalidatePath('/approvals')
     return { ok: false, message: 'Already handled — nothing changed.' }
@@ -54,7 +66,7 @@ export async function rejectAction(id: number): Promise<{ ok: boolean; message: 
     await editMessageReplyMarkup(claimed.notify_chat_id, claimed.notify_message_id)
     await sendMessage(claimed.notify_chat_id, '❌ Rejected in the app — nothing was done.')
   }
-  await logRun(claimed.agent_key, 'rejected', { action_id: id, by: approverId() ?? 'app' })
+  await logRun(claimed.agent_key, 'rejected', { action_id: id, by: who.id ?? 'app' })
   revalidatePath('/approvals')
   return { ok: true, message: 'Rejected — nothing was done.' }
 }

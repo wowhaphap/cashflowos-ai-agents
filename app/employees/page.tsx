@@ -1,6 +1,7 @@
 import { AGENTS } from '@/agents/registry'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { fmtDateTime } from '@/lib/records'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,11 +40,12 @@ function outcomeClass(outcome: string | null): string {
 }
 
 export default async function Employees() {
+  const me = await requireTab('employees')
   const lastRuns = await getLastRuns()
 
   return (
     <>
-      <h1 className="ph">AI Employees 🤖</h1>
+      <h1 className="ph">AI Employees</h1>
       <p className="cap">Your robot team — each one&apos;s job and how much it&apos;s allowed to do on its own.</p>
       {AGENTS.map(a => {
         const run = lastRuns[a.key]

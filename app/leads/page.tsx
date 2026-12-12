@@ -1,5 +1,6 @@
 import { getRecords, m, rm, type Rec } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,12 +30,13 @@ function nextFollowUp(r: Rec): string {
 }
 
 export default async function Leads() {
+  const me = await requireTab('leads')
   const rows = await getRecords()
   const leads = rows.filter(r => r.category === 'lead')
 
   return (
     <>
-      <h1 className="ph">Leads 🎯</h1>
+      <h1 className="ph">Leads</h1>
       <p className="cap">Your funnel: new → appointment → closed → nurture.</p>
 
       {leads.length === 0 ? (

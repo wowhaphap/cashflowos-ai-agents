@@ -1,6 +1,7 @@
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { fmtDate } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
+import { requireTab } from '@/lib/auth'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Vault reads private files and hands the browser SHORT-LIVED signed URLs,
@@ -77,11 +78,12 @@ async function getVaultCards(): Promise<{ cards: VaultCard[]; error: string | nu
 }
 
 export default async function Vault() {
+  const me = await requireTab('vault')
   const { cards, error } = await getVaultCards()
 
   return (
     <>
-      <h1 className="ph">Vault 📸</h1>
+      <h1 className="ph">Vault</h1>
       <p className="cap">Every receipt &amp; document your robot filed — shown via short-lived signed links.</p>
 
       {/* A read error (usually schema not run yet) — calm, plain English. */}

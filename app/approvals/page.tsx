@@ -2,6 +2,8 @@ import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { rm, fmtDateTime } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import ApproveButtons from '@/app/_components/ApproveButtons'
+import { requireTab, toPublic } from '@/lib/auth'
+import { canEdit } from '@/lib/tabs'
 
 export const dynamic = 'force-dynamic'
 
@@ -99,12 +101,14 @@ async function getHistory(): Promise<HistItem[]> {
 }
 
 export default async function Approvals() {
+  const me = await requireTab('approvals')
   const [pending, history] = await Promise.all([getPending(), getHistory()])
   const live = pending.filter(p => !p.expired)
+  const mayDecide = canEdit(toPublic(me), 'approvals')
 
   return (
     <>
-      <h1 className="ph">Approvals 🙋</h1>
+      <h1 className="ph">Approvals</h1>
       <p className="cap">What your robots want to do — approve or reject here, or from Telegram. Same decision either way.</p>
 
       {/* ---- Pending: the "needs your YES" list ---- */}
@@ -130,9 +134,13 @@ export default async function Approvals() {
             {p.expired ? (
               <p className="ac-lastrun">This one timed out — it can no longer be approved. Ask the robot to propose again.</p>
             ) : (
-              <div style={{ marginTop: 12 }}>
-                <ApproveButtons id={p.id} />
-              </div>
+              mayDecide ? (
+                <div style={{ marginTop: 12 }}>
+                  <ApproveButtons id={p.id} />
+                </div>
+              ) : (
+                <p className="ac-lastrun">View only: an admin or someone with Edit rights on Approvals can decide this.</p>
+              )
             )}
           </div>
         ))

@@ -4,6 +4,7 @@
 import { getRecords, m } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,6 +12,7 @@ export const dynamic = 'force-dynamic'
 // all live here — the kind is in `meta.format`, the channel in `meta.platform`.
 // A content item moves draft → scheduled → posted (its `status`).
 export default async function Content() {
+  const me = await requireTab('content')
   const all = await getRecords()
   const rows = all
     .filter(r => r.category === 'content')
@@ -21,7 +23,7 @@ export default async function Content() {
 
   return (
     <>
-      <h1 className="ph">Content 📣</h1>
+      <h1 className="ph">Content</h1>
       <p className="cap">Your marketing calendar — posts, reels, carousels & ads.</p>
 
       <div className="grid">
