@@ -7,6 +7,8 @@ import { getRecords, rm, recMoney, fmtTotals, minus, curOf, type Rec, type Total
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
 import { requireTab } from '@/lib/auth'
+import { MILESTONES } from '@/lib/game'
+import { MilestoneToggle } from '@/app/game/GameForms'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,7 +33,7 @@ const has = (t: Totals) => Object.values(t).some(v => v !== 0)
 const merge = (list: Totals[]) => list.reduce<Totals>((acc, t) => { for (const [k, v] of Object.entries(t)) acc[k] = (acc[k] ?? 0) + v; return acc }, {})
 
 export default async function Events() {
-  await requireTab('events')
+  const me = await requireTab('events')
   const all = await getRecords()
 
   const map = new Map<string, Ev>()
@@ -77,11 +79,11 @@ export default async function Events() {
       ) : (
         <>
           <p className="rowlabel">By event, latest first</p>
-          {events.map(e => <EventCard key={e.name} e={e} />)}
+          {events.map(e => <EventCard key={e.name} e={e} admin={me.is_admin} />)}
           {overhead ? (
             <>
               <p className="rowlabel">Not tied to an event</p>
-              <EventCard e={overhead} />
+              <EventCard e={overhead} admin={false} />
             </>
           ) : null}
         </>
@@ -95,7 +97,7 @@ function Money({ label, v, tone }: { label: string; v: number | Totals; tone?: b
   return <span className={`num${tone ? (neg ? ' neg' : ' pos') : ''}`}><span className="sub">{label}</span>{typeof v === 'number' ? rm(v) : fmtTotals(v)}</span>
 }
 
-function EventCard({ e }: { e: Ev }) {
+function EventCard({ e, admin }: { e: Ev; admin: boolean }) {
   const profit = minus(e.income, e.costs)
   const p = e.plan?.meta ?? null
   const lines: Line[] = Array.isArray(p?.lines) ? p!.lines : []
@@ -120,6 +122,15 @@ function EventCard({ e }: { e: Ev }) {
         ) : <Money label="Costs" v={e.costs} />}
         <Money label="Profit so far" v={profit} tone />
       </summary>
+
+      {p && e.plan ? (
+        <div className="ms-row">
+          <span className="sub" style={{ marginRight: 6 }}>Milestones{admin ? ' (tap to tick, +pts)' : ''}:</span>
+          {MILESTONES.map(m => admin
+            ? <MilestoneToggle key={m.key} planId={e.plan!.id} k={m.key} label={m.label} on={!!p.milestones?.[m.key]} />
+            : <span key={m.key} className={`ms-chip${p.milestones?.[m.key] ? ' on' : ''}`}>{p.milestones?.[m.key] ? '✓ ' : '○ '}{m.label}</span>)}
+        </div>
+      ) : null}
 
       {p ? (
         <>

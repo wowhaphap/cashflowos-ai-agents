@@ -211,6 +211,7 @@ async function writeRecord(agentKey: string, payload: any): Promise<any> {
       title: row.title,
       status: row.status,
       category: row.category,
+      due_date: row.due_date ?? null,
     }
     await logRun(agentKey, 'ok', result)
     return result
@@ -266,6 +267,7 @@ export const EXECUTORS: Record<string, Executor> = {
   'add-lead': (p) => writeRecord('add-lead', p),
   'log-cash-in': (p) => writeRecord('log-cash-in', p),
   'mark-paid': (p) => writeRecord('mark-paid', p),
+  'complete-task': (p) => writeRecord('complete-task', p),
   'lead-status': (p) => writeRecord('lead-status', p),
   // The gallery agents — all DRAFT-only (a human sends).
   'overdue-invoice': (p) => draftOnly('overdue-invoice', p),

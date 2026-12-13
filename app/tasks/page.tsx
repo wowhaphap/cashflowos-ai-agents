@@ -4,7 +4,9 @@
 import { getRecords, todayISO } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
-import { requireTab } from '@/lib/auth'
+import { requireTab, toPublic } from '@/lib/auth'
+import { canEdit } from '@/lib/tabs'
+import { DoneButton } from '@/app/game/GameForms'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +14,7 @@ export const dynamic = 'force-dynamic'
 // flagged as overdue (red). Sorted soonest-due first; undated tasks sink last.
 export default async function Tasks() {
   const me = await requireTab('tasks')
+  const edit = canEdit(toPublic(me), 'tasks')
   const today = todayISO()
   const all = await getRecords()
   const rows = all
@@ -45,6 +48,7 @@ export default async function Tasks() {
               <th>Task</th>
               <th>Due</th>
               <th>Status</th>
+              {edit ? <th></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -53,7 +57,7 @@ export default async function Tasks() {
               const status = (r.status || '').toLowerCase()
               return (
                 <tr key={r.id}>
-                  <td data-label="Task">{r.title}</td>
+                  <td data-label="Task">{r.title}{r.meta?.event ? <span className="sub">{r.meta.event}</span> : null}</td>
                   <td data-label="Due" style={od ? { color: 'var(--rust)' } : undefined}>
                     {r.due_date ?? '—'}
                   </td>
@@ -62,6 +66,7 @@ export default async function Tasks() {
                       {od ? 'overdue' : r.status || '—'}
                     </span>
                   </td>
+                  {edit ? <td data-label="">{status !== 'done' ? <DoneButton id={r.id} /> : null}</td> : null}
                 </tr>
               )
             })}

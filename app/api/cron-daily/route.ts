@@ -4,6 +4,7 @@ import { sendMessage } from '@/lib/telegram'
 import { getRecords, getFunnel, rm, todayISO, totals, minus, fmtTotals, type Rec, type Totals } from '@/lib/records'
 import { propose, proposeAndNotify, runAutopilot } from '@/lib/actions'
 import { SCHEDULED, type ProposalDraft } from '@/agents/registry'
+import { lastWeekTop3 } from '@/lib/game'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // THE ONE daily cron (Vercel Hobby allows 2; we ship 1, reserve the other).
@@ -72,7 +73,14 @@ export async function GET(req: Request) {
   let narrative: string | null = null
   if (process.env.ANTHROPIC_API_KEY?.trim()) narrative = await chiefOfStaff(rows, today)
 
-  const message = `${brief}${narrative ? `\n\n🐱 <b>Jarvis Oyen</b>\n${narrative}` : ''}`
+  // Mondays (Singapore calendar): last week's top 3 in the team game.
+  let board = ''
+  if (new Date(`${today}T12:00:00Z`).getUTCDay() === 1) {
+    const top = await lastWeekTop3().catch(() => [])
+    if (top.length) board = `\n\n🏆 <b>Last week's top 3</b>\n` + top.map((t, i) => `${['🥇', '🥈', '🥉'][i]} ${t.name} · ${t.points} pts`).join('\n')
+  }
+
+  const message = `${brief}${board}${narrative ? `\n\n🐱 <b>Jarvis Oyen</b>\n${narrative}` : ''}`
 
   // Send the brief.
   const to = recipients()
