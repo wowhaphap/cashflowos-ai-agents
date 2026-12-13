@@ -648,24 +648,24 @@ export default function Park3D({ rides, name }: { rides: Ride[]; name: string })
     // ---------- walking ----------
     const target = new THREE.Vector3().copy(girl.position)
     let goal: string | null = null
-    let walking = false, yaw = 0, walkT = 0, markerT = 0, stuck = 0
-    const SPEED = 6.5
+    let walking = false, running = false, yaw = 0, walkT = 0, markerT = 0, stuck = 0
+    const SPEED = 6.5, RUN_SPEED = 14
     const clampIsland = (v: THREE.Vector3) => { const d = Math.hypot(v.x, v.z); if (d > ISLAND - 2.2) { v.x *= (ISLAND - 2.2) / d; v.z *= (ISLAND - 2.2) / d } return v }
 
-    const walkTo = (p: THREE.Vector3, rideKey: string | null) => {
+    const walkTo = (p: THREE.Vector3, rideKey: string | null, run = false) => {
       target.copy(clampIsland(p.clone())); target.y = 0
-      goal = rideKey; walking = true; stuck = 0
+      goal = rideKey; walking = true; running = run; stuck = 0
       setActive(null)
       marker.position.set(target.x, 0.03, target.z); markerT = 1
     }
-    const goToRide = (key: string) => {
+    const goToRide = (key: string, run = false) => {
       const info = rideInfo[key]; if (!info) return
       const from = new THREE.Vector3(girl.position.x - info.pos.x, 0, girl.position.z - info.pos.z)
       // approach from the side facing the middle of the park (paths are there)
       const toCenter = new THREE.Vector3(-info.pos.x, 0, -info.pos.z)
       const dir = (toCenter.lengthSq() > 1 ? toCenter : from).normalize()
       if (from.lengthSq() > 0.01 && toCenter.lengthSq() > 1) dir.lerp(from.normalize(), 0.35).normalize()
-      walkTo(info.pos.clone().add(dir.multiplyScalar(info.r + 1.4)), key)
+      walkTo(info.pos.clone().add(dir.multiplyScalar(info.r + 1.4)), key, run)
     }
     goRef.current = goToRide
 
@@ -675,7 +675,7 @@ export default function Park3D({ rides, name }: { rides: Ride[]; name: string })
       const to = new THREE.Vector3(target.x - pos.x, 0, target.z - pos.z)
       const dist = to.length()
       if (dist < 0.15) {
-        walking = false
+        walking = false; running = false
         if (goal) {
           const info = rideInfo[goal]
           yaw = Math.atan2(info.pos.x - pos.x, info.pos.z - pos.z)
@@ -684,7 +684,7 @@ export default function Park3D({ rides, name }: { rides: Ride[]; name: string })
         return
       }
       to.normalize()
-      const move = Math.min(dist, SPEED * dt)
+      const move = Math.min(dist, (running ? RUN_SPEED : SPEED) * dt)
       const next = pos.clone().addScaledVector(to, move)
       // slide around rides / lamps
       for (const o of obstacles) {
@@ -701,24 +701,28 @@ export default function Park3D({ rides, name }: { rides: Ride[]; name: string })
       if (stuck > 0.6) { target.set(pos.x, 0, pos.z) } // give up rather than jitter
       if (moved > 0.0001) yaw = Math.atan2(next.x - pos.x, next.z - pos.z)
       pos.x = next.x; pos.z = next.z
-      walkT += dt * 9
+      walkT += dt * (running ? 15 : 9)
       musicRef.current?.step(walkT)
     }
 
     // ---------- tapping ----------
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
-    let downX = 0, downY = 0, downT = 0
+    let downX = 0, downY = 0, downT = 0, lastTapT = 0, lastTapX = 0, lastTapY = 0
     const onDown = (e: PointerEvent) => { downX = e.clientX; downY = e.clientY; downT = performance.now() }
     const onUp = (e: PointerEvent) => {
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7 || performance.now() - downT > 600) return // that was a drag
+      // A second tap close in time and place = double tap → run. (The first tap already started a walk.)
+      const now = performance.now()
+      const run = now - lastTapT < 350 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40
+      lastTapT = run ? 0 : now; lastTapX = e.clientX; lastTapY = e.clientY
       const rect = renderer.domElement.getBoundingClientRect()
       ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
       ray.setFromCamera(ndc, camera)
       const hit = ray.intersectObjects(hitTargets, true)[0]
       const key = hit?.object.userData.key as string | undefined
-      if (key) { goToRide(key); return }
+      if (key) { goToRide(key, run); return }
       const g = ray.intersectObject(top)[0]
-      if (g) walkTo(g.point, null)
+      if (g) walkTo(g.point, null, run)
     }
     renderer.domElement.addEventListener('pointerdown', onDown)
     renderer.domElement.addEventListener('pointerup', onUp)
@@ -738,12 +742,13 @@ export default function Park3D({ rides, name }: { rides: Ride[]; name: string })
       let dy = yaw - girl.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy))
       girl.rotation.y += dy * Math.min(1, dt * 10)
       const sw = walking ? Math.sin(walkT) : 0
-      const k = walking ? 1 : 0
+      const k = walking ? (running ? 1.6 : 1) : 0
       legs[0].rotation.x += (sw * 0.6 * k - legs[0].rotation.x) * 0.3
       legs[1].rotation.x += (-sw * 0.6 * k - legs[1].rotation.x) * 0.3
       arms[0].rotation.x += (-sw * 0.55 * k - arms[0].rotation.x) * 0.3
       arms[1].rotation.x += (sw * 0.55 * k - arms[1].rotation.x) * 0.3
-      body.position.y = walking ? Math.abs(Math.sin(walkT)) * 0.06 : Math.sin(t * 2) * 0.012
+      body.rotation.x += ((running ? 0.18 : 0) - body.rotation.x) * 0.2
+      body.position.y = walking ? Math.abs(Math.sin(walkT)) * (running ? 0.16 : 0.06) : Math.sin(t * 2) * 0.012
       head.rotation.z = walking ? Math.sin(walkT) * 0.04 : Math.sin(t * 0.8) * 0.05
       // marker pulse
       if (markerT > 0) { markerT = Math.max(0, markerT - dt * 0.9); (marker.material as THREE.MeshBasicMaterial).opacity = markerT; marker.scale.setScalar(1 + (1 - markerT) * 0.8) }
@@ -841,7 +846,7 @@ export default function Park3D({ rides, name }: { rides: Ride[]; name: string })
         ) : null}
       </div>
 
-      <p className="park-hint">Tap anywhere to walk · tap a ride to visit · drag to look around</p>
+      <p className="park-hint">Tap to walk · double-tap to run · tap a ride to visit · drag to look around</p>
     </div>
   )
 }
