@@ -34,6 +34,12 @@ export const AGENTS: AgentMeta[] = [
     autonomyNote: '🟢 auto-files spend at or under the threshold, 🟡 asks first above it (the autonomy dial).',
   },
   {
+    key: 'quote',
+    label: 'Quotation Agent',
+    emoji: '🧾',
+    autonomyNote: '🟢 form link + DRAFT quote from past quotes · 🟡 finalise (PM < MYR 50k, fee ≥ 10%; else Happy), email client, follow-ups — each after a tap.',
+  },
+  {
     key: 'jarvis',
     label: 'Jarvis',
     emoji: '🤖',
@@ -98,6 +104,7 @@ export const AGENTS: AgentMeta[] = [
 // ------------------------------------------------------------
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { logRun } from '@/lib/runs'
+import { execFinalise, execSend, execFollowup } from '@/lib/quotes'
 
 export type Executor = (payload: any) => Promise<any>
 
@@ -267,6 +274,10 @@ export const EXECUTORS: Record<string, Executor> = {
   'log-cash-in': (p) => writeRecord('log-cash-in', p),
   'mark-paid': (p) => writeRecord('mark-paid', p),
   'lead-status': (p) => writeRecord('lead-status', p),
+  // The Quotation Agent's 🟡 steps (docs/quotation-agent-rules.md).
+  'quote-final': (p) => execFinalise(p),
+  'quote-send': (p) => execSend(p),
+  'quote-followup': (p) => execFollowup(p),
   // The gallery agents — all DRAFT-only (a human sends).
   'overdue-invoice': (p) => draftOnly('overdue-invoice', p),
   'cold-lead': (p) => draftOnly('cold-lead', p),

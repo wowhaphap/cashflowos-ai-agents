@@ -19,11 +19,12 @@ export function proxy(req: NextRequest) {
 
 // Reachable without a session:
 //   • /login, /invite/*         — signing in and accepting an invite
+//   • /q/*                      — the client's quotation form (one-time secret link)
 //   • /api/telegram             — Telegram's webhook (own secret-header guard)
 //   • /api/cron-daily           — the daily cron (own Bearer guard)
 //   • /manifest.webmanifest, /manifest.json, /icons/*, /_next/*, /favicon.ico — install + assets
 export const config = {
   matcher: [
-    '/((?!login|invite|api/telegram|api/cron-daily|manifest\\.webmanifest|manifest\\.json|icons|_next|favicon\\.ico).*)',
+    '/((?!login|invite|q/|api/telegram|api/cron-daily|manifest\\.webmanifest|manifest\\.json|icons|_next|favicon\\.ico).*)',
   ],
 }

@@ -3,7 +3,7 @@
 
 export type TabKey =
   | 'dashboard' | 'cash-in' | 'cash-out' | 'events' | 'leads' | 'customers'
-  | 'content' | 'tasks' | 'approvals' | 'employees' | 'vault'
+  | 'content' | 'tasks' | 'approvals' | 'employees' | 'vault' | 'quotes'
 
 export type Level = 'off' | 'view' | 'edit'
 
@@ -21,6 +21,7 @@ export const TABS: TabDef[] = [
   { key: 'cash-in',   href: '/cash-in',   label: 'Cash In',      group: 'Money',    categories: ['cash_in'] },
   { key: 'cash-out',  href: '/cash-out',  label: 'Cash Out',     group: 'Money',    categories: ['cash_out'] },
   { key: 'events',    href: '/events',    label: 'Events',       group: 'Money',    categories: [] },
+  { key: 'quotes',    href: '/quotes',    label: 'Quotes',       group: 'Pipeline', categories: [] },
   { key: 'leads',     href: '/leads',     label: 'Leads',        group: 'Pipeline', categories: ['lead'] },
   { key: 'customers', href: '/customers', label: 'Customers',    group: 'Pipeline', categories: ['customer'] },
   { key: 'content',   href: '/content',   label: 'Content',      group: 'Work',     categories: ['content'] },

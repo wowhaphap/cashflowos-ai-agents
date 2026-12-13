@@ -156,6 +156,11 @@ export function summarizeResult(result: any): string {
   if (result.kind === 'record_updated') {
     return `✅ Updated ${result.title} → ${result.status}${result.record_id ? ` (#${result.record_id})` : ''}`
   }
+  if (result.kind === 'quote_final') {
+    return `✅ Quote ${result.quote_no} finalised (${rm(result.total_local)}). Final PDF + an email-to-client button are in your chat.`
+  }
+  if (result.kind === 'quote_sent') return `📧 Quote ${result.quote_no} emailed to ${result.to}.`
+  if (result.kind === 'quote_followup') return `📧 Follow-up on ${result.quote_no} emailed to ${result.to}.`
   return 'Done ✅'
 }
 

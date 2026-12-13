@@ -9,6 +9,16 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 const nextConfig: NextConfig = {
   turbopack: { root: here },
+  serverExternalPackages: ['pdfkit'],
+  // The quotation PDFs need the Chinese font files on the server.
+  outputFileTracingIncludes: {
+    '/api/telegram': ['./assets/fonts/**'],
+    '/api/cron-daily': ['./assets/fonts/**'],
+    '/approvals': ['./assets/fonts/**'],
+    '/quotes/[id]': ['./assets/fonts/**'],
+    '/quotes/[id]/pdf': ['./assets/fonts/**'],
+    '/q/[token]': ['./assets/fonts/**'],
+  },
 }
 
 export default nextConfig

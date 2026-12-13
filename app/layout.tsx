@@ -32,10 +32,14 @@ export const viewport: Viewport = {
   initialScale: 1,
 }
 
-const PUBLIC = (p: string) => p === '/login' || p.startsWith('/invite/')
+const PUBLIC = (p: string) => p === '/login' || p.startsWith('/invite/') || p.startsWith('/q/')
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const path = (await headers()).get('x-pathname') ?? ''
+  // The client quotation form is always a bare page (no 43 Office menu), even for staff.
+  if (path.startsWith('/q/')) {
+    return <html lang="en"><body className={poppins.className}>{children}</body></html>
+  }
   const me = await getCurrentUser()
 
   // Not signed in: only the login / invite pages may render.

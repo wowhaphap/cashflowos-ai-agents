@@ -15,13 +15,14 @@ import { editMessageReplyMarkup, sendMessage } from '@/lib/telegram'
 import { logRun } from '@/lib/runs'
 import { getCurrentUser, toPublic } from '@/lib/auth'
 import { canEdit } from '@/lib/tabs'
+import { quoteApprovalBlock } from '@/lib/quotes'
 
 // Only signed-in people with Edit rights on Approvals may decide. Their linked
 // Telegram id (if any) is stamped as the approver.
-async function decider(): Promise<{ ok: true; id: number | null } | { ok: false }> {
+async function decider(): Promise<{ ok: true; id: number | null; isAdmin: boolean } | { ok: false }> {
   const me = await getCurrentUser()
   if (!me || !canEdit(toPublic(me), 'approvals')) return { ok: false }
-  return { ok: true, id: me.telegram_id ? Number(me.telegram_id) : null }
+  return { ok: true, id: me.telegram_id ? Number(me.telegram_id) : null, isAdmin: me.is_admin }
 }
 const DENIED = { ok: false, message: "You don't have Edit rights on Approvals." }
 // Strip the HTML tags summarizeResult() uses for Telegram, for a plain in-app toast.
@@ -30,6 +31,9 @@ const plain = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')
 export async function approveAction(id: number): Promise<{ ok: boolean; message: string }> {
   const who = await decider()
   if (!who.ok) return DENIED
+  // Quotation rules: owner-only quotes (≥ MYR 50k, fee < 10%, line discount) need Happy.
+  const block = await quoteApprovalBlock(id, who.isAdmin)
+  if (block) return { ok: false, message: block }
   const claimed = await claim(id, who.id, 'executing')
   if (!claimed) {
     revalidatePath('/approvals')

@@ -81,6 +81,30 @@ export async function sendMessage(chatId: string | number, text: string) {
   }
 }
 
+// Send a file (e.g. a quotation PDF) into a chat. Never throws; logs on failure.
+export async function sendDocument(
+  chatId: string | number,
+  bytes: Uint8Array,
+  filename: string,
+  caption?: string,
+) {
+  const url = api('sendDocument')
+  if (!url) return
+  const form = new FormData()
+  form.append('chat_id', String(chatId))
+  form.append('document', new Blob([bytes as BlobPart], { type: 'application/pdf' }), filename)
+  if (caption) form.append('caption', caption)
+  try {
+    const res = await fetch(url, { method: 'POST', body: form })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      console.error('[CFO] Telegram sendDocument failed:', body.description || res.status)
+    }
+  } catch (e) {
+    console.error('[CFO] sendDocument threw:', e)
+  }
+}
+
 // Send a message with Approve/Reject (or any) inline buttons. RETURNS the sent
 // message_id so the caller can store it on the agent_actions row — the in-app
 // approve path needs it to strip these same buttons via editMessageReplyMarkup.

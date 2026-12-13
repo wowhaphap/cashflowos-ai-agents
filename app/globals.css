@@ -412,3 +412,26 @@ body.pastel .btn { background: linear-gradient(135deg, #E97FAA, #A68BEA); }
 body.pastel .btn:hover:not(:disabled) { background: linear-gradient(135deg, #DD6F9C, #957ADF); }
 body.pastel .btn.ghost { background: #F7EDF5; color: var(--ink); }
 body.pastel .darkcard { background: linear-gradient(135deg, #4A3766, #6B4C86); }
+.inline-form { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn.sm { padding: 7px 12px; font-size: 13px; border-radius: var(--r-8); }
+
+/* ============================================================
+   QUOTES (client form + quote editor)
+   ============================================================ */
+.qf-wrap { min-height: 100vh; padding: 32px 16px 60px; background: var(--backdrop); }
+.qf-card { max-width: 720px; margin: 0 auto; background: var(--card); border-radius: var(--r-28); padding: 30px 28px; box-shadow: 0 30px 80px rgba(20,24,40,.08); }
+.qf-card h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+.qf-q { margin: 0 0 20px; }
+.qf-q > .qf-t { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.qf-q > .qf-t small { font-weight: 400; color: var(--ink-faint); }
+.qf-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.qf-row label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--ink-soft); }
+.qf-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.qf-opts label { display: inline-flex; align-items: center; gap: 7px; background: #F6F7F9; border-radius: var(--r-12); padding: 9px 12px; font-size: 13px; cursor: pointer; }
+.qf-opts input { accent-color: var(--orange); }
+.qf-err { background: rgba(229,72,77,.08); color: #C2353A; border-radius: var(--r-12); padding: 12px 14px; font-size: 13px; margin-bottom: 18px; }
+.q-edit td input.input { padding: 7px 9px; font-size: 13px; max-width: 110px; }
+.q-flag { color: #C2500F; font-weight: 600; font-size: 12px; }
+.q-basis { display: block; color: var(--ink-faint); font-size: 11px; }
+.q-tot { display: grid; grid-template-columns: 1fr auto; gap: 6px 24px; max-width: 420px; margin: 18px 0 0 auto; font-size: 14px; }
+.q-tot b { font-weight: 600; }

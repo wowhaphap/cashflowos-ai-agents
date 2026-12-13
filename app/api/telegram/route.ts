@@ -19,6 +19,7 @@ import { SCHEDULED } from '@/agents/registry'
 import { jarvisIdentity, jarvisName } from '@/jarvis/config'
 import { logRun } from '@/lib/runs'
 import { allowedCategories, getUserByTelegram, userCount } from '@/lib/auth'
+import { createQuoteLink, quoteApprovalBlock, quoteDaily, resubmit, saveEdits, getQuote } from '@/lib/quotes'
 import { TABS, canEdit, canView, type Perms, type TabKey } from '@/lib/tabs'
 
 // 🔒 Don't edit — this keeps your robot safe.
@@ -95,7 +96,9 @@ const HELP_CARD =
   `I can also <b>DO</b> things — "log RM45 Grab", "add task chase supplier Friday", ` +
   `"add lead Angela 8000", "mark ABC invoice paid", "move Koochester to appointment".\n` +
   `Small stuff I just do (reply <code>/undo-&lt;id&gt;</code> to reverse). Money stuff I propose ` +
-  `and YOU tap ✅ Approve. I never message your customers.`
+  `and YOU tap ✅ Approve. I never message your customers.\n\n` +
+  `🧾 <b>Quotes</b> — "new quote for ABC Agency" (I make the client form link) · ` +
+  `<code>/quotes</code> (status) · <code>/fee 12 10</code> (quote #12 → 10% fee, re-asks approval)`
 
 // Open this route in a browser to confirm your env is wired (reveals only WHETHER
 // each value exists, never the values themselves).
@@ -197,7 +200,14 @@ async function handleCallback(cb: any): Promise<Response> {
     return Response.json({ ok: true })
   }
 
-  // ---- Approve ---- CAS first (the real guarantee), then ack + strip + execute.
+  // ---- Approve ---- Quotation rules first: owner-only quotes need Happy (an Admin).
+  const block = await quoteApprovalBlock(actionId, who.isAdmin)
+  if (block) {
+    await answerCallbackQuery(cbId, 'Only Happy can approve this one.')
+    if (chatId) await sendMessage(chatId, `🔒 ${block}`)
+    return Response.json({ ok: true })
+  }
+  // CAS first (the real guarantee), then ack + strip + execute.
   const claimed = await claim(actionId, fromId, 'executing')
   if (!claimed) {
     // Lost the race / already decided / expired.
@@ -271,6 +281,10 @@ async function handleMessage(msg: any): Promise<Response> {
     return Response.json({ ok: true })
   }
 
+  // ---- Quotation Agent (docs/quotation-agent-rules.md) ----
+  const quoteCmd = await handleQuoteCommand(text, chatId, msg.from?.id, who)
+  if (quoteCmd) return Response.json({ ok: true })
+
   // /<agent-key> — call ONE robot by name, on demand. Runs the exact same check()
   // the morning cron runs, so the buttons show up now instead of tomorrow 9am.
   // (/start, /help and /undo are matched above, so they never reach this.)
@@ -306,6 +320,55 @@ async function handleMessage(msg: any): Promise<Response> {
   await appendTurn(chatId, text, answer)
   await sendMessage(chatId, answer)
   return Response.json({ ok: true })
+}
+
+// ============================================================
+// Quotation Agent commands. Returns true when the message was a quote command.
+//   "new quote for <company>" | "/quote <company>"  → 🟢 make the client form link
+//   "/quotes"                                         → status list
+//   "/fee <quote id> <rate>"                          → change the handling fee, re-ask approval
+// ============================================================
+async function handleQuoteCommand(text: string, chatId: number, fromId: unknown, who: BotUser): Promise<boolean> {
+  const newQ = text.match(/^(?:\/(?:new_?)?quote(?:@\w+)?\s+|new\s+quot(?:e|ation)\s+(?:for\s+)?)(.+)$/i)
+  const list = /^\/quotes(?:@\w+)?$/i.test(text)
+  const fee = text.match(/^\/fee\s+#?(\d+)\s+(\d+(?:\.\d+)?)\s*%?$/i)
+  if (!newQ && !list && !fee) return false
+  if (!canEdit(who, 'approvals')) {
+    await sendMessage(chatId, 'Quotes need Edit rights on Approvals. Ask an admin.')
+    return true
+  }
+  const me = await getUserByTelegram(fromId)
+  try {
+    if (newQ) {
+      const company = newQ[1].trim()
+      const { id, url } = await createQuoteLink({ company, userId: me?.id ?? null, chatId })
+      await sendMessage(
+        chatId,
+        `🟢 Quote #${id} for <b>${company.replace(/</g, '&lt;')}</b> — send this form link to the client:\n${url}\n\n` +
+          `When they submit, I'll draft the quote from past quotations and send it here for approval. ` +
+          `(I don't message the client myself.)`,
+      )
+    } else if (list) {
+      const { listQuotes, STATUS_LABEL } = await import('@/lib/quotes')
+      const qs = (await listQuotes()).slice(0, 12)
+      await sendMessage(
+        chatId,
+        qs.length
+          ? '🧾 <b>Latest quotes</b>\n' + qs.map(q => `#${q.id} ${q.quote_no || ''} · ${(q.company || '—').replace(/</g, '&lt;')} · ${rm(Number(q.total_local))} · <i>${STATUS_LABEL[q.status]}</i>`).join('\n')
+          : 'No quotes yet. Say "new quote for <company>" to start one.',
+      )
+    } else if (fee) {
+      const id = Number(fee[1]), rate = Number(fee[2])
+      const q = await getQuote(id)
+      if (!q) { await sendMessage(chatId, `No quote #${id}.`); return true }
+      await saveEdits(id, [], rate, who.isAdmin)
+      const nq = await resubmit(id)
+      await sendMessage(chatId, `✅ Quote #${id} fee set to ${rate}% → new version ${nq.quote_no}, sent for approval.`)
+    }
+  } catch (e: any) {
+    await sendMessage(chatId, `⚠️ ${String(e?.message || e).replace(/</g, '&lt;')}`)
+  }
+  return true
 }
 
 // ============================================================
