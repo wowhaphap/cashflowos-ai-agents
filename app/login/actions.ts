@@ -22,7 +22,7 @@ export async function loginAction(_: FormState, f: FormData): Promise<FormState>
     return { error: "That email and password don't match." }
   }
   await startSession(u.id)
-  redirect(homeFor(u))
+  redirect(u.is_admin ? '/park' : homeFor(u))
 }
 
 // First run only: creates the first Admin. Needs the old app passcode, so a

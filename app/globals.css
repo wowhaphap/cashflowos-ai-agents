@@ -348,3 +348,67 @@ a:hover > .stat { transform: translateY(-2px); }
   .ev summary { grid-template-columns: 1fr 1fr; }
   .ev summary > :first-child { grid-column: 1 / -1; }
 }
+
+/* ================= 🎠 the park (owner's 3D home) ================= */
+.park-body { margin: 0; background: #e9c9e6; overflow: hidden; }
+.park { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#8a85d4, #e8b9da 60%, #ffd9d0); font-family: inherit; user-select: none; -webkit-user-select: none; }
+.park-canvas { position: absolute; inset: 0; touch-action: none; }
+.park-canvas canvas { display: block; width: 100% !important; height: 100% !important; }
+.park-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 18px; font-weight: 600; text-shadow: 0 2px 12px rgba(120,80,160,.5); }
+.park-top { position: absolute; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+.park-top > * { pointer-events: auto; }
+.park-hello { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.7); border-radius: 999px; padding: 6px 16px 6px 6px; color: #5b3f6e; font-weight: 600; font-size: 14px; box-shadow: 0 8px 24px rgba(140,90,170,.18); }
+.park-hello img { width: 34px; height: 34px; padding: 6px; border-radius: 50%; background: linear-gradient(135deg, #f08fb3, #b9a2f0); }
+.park-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.park-btn { border: 1px solid rgba(255,255,255,.75); background: rgba(255,255,255,.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #5b3f6e; font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; padding: 9px 16px; cursor: pointer; text-decoration: none; box-shadow: 0 8px 24px rgba(140,90,170,.18); transition: transform .12s, background .15s; }
+.park-btn:hover { background: rgba(255,255,255,.85); transform: translateY(-1px); }
+.park-btn.solid { background: linear-gradient(135deg, #f08fb3, #c3a6f5); color: #fff; border-color: transparent; }
+.park-menu { position: absolute; top: 68px; right: 16px; width: min(330px, calc(100vw - 32px)); max-height: calc(100vh - 120px); overflow-y: auto; background: rgba(255,255,255,.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-radius: 22px; padding: 8px; box-shadow: 0 20px 50px rgba(140,90,170,.28); }
+.park-menu button { display: grid; grid-template-columns: 30px 1fr; grid-template-rows: auto auto; column-gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 14px; cursor: pointer; font: inherit; color: #4a3558; }
+.park-menu button:hover { background: #fbe7f0; }
+.park-menu span { grid-row: span 2; font-size: 20px; align-self: center; }
+.park-menu b { font-weight: 600; font-size: 14px; }
+.park-menu small { color: #8a6f98; font-size: 12px; }
+.park-bubble { position: absolute; left: 0; top: 0; min-width: 210px; max-width: 280px; padding: 14px 16px 14px; background: rgba(255,255,255,.94); border-radius: 22px; box-shadow: 0 18px 44px rgba(140,90,170,.3); border: 2px solid #f8cadb; color: #4a3558; pointer-events: none; opacity: 0; transition: opacity .2s; will-change: transform; }
+.park-bubble.on { pointer-events: auto; }
+.park-bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 18px; height: 18px; background: #fff; border-right: 2px solid #f8cadb; border-bottom: 2px solid #f8cadb; transform: translateX(-50%) rotate(45deg); }
+.park-bubble:not(.on) { opacity: 0 !important; }
+.pb-title { margin: 0 0 4px; font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: center; }
+.pb-line { margin: 0; font-size: 14px; font-weight: 600; color: #6b4a7a; }
+.pb-sub { margin: 3px 0 0; font-size: 12px; color: #9a7fa8; }
+.pb-open { display: inline-block; margin-top: 10px; background: linear-gradient(135deg, #f08fb3, #c3a6f5); color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 8px 18px; border-radius: 999px; }
+.park-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; background: rgba(255,255,255,.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #5b3f6e; font-size: 12px; padding: 7px 14px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+@media (max-width: 640px) {
+  .park-hello span { display: none; }
+  .park-hello { padding: 6px; }
+  .park-btn { padding: 8px 12px; font-size: 13px; }
+  .park-hint { font-size: 11px; white-space: normal; text-align: center; width: calc(100% - 32px); }
+}
+
+/* "Back to park" — floating pill on every page for the park owner */
+.to-park { position: fixed; right: 28px; bottom: 28px; z-index: 40; display: inline-flex; align-items: center; gap: 6px; padding: 11px 18px; border-radius: 999px; background: linear-gradient(135deg, #f08fb3, #c3a6f5); color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; box-shadow: 0 12px 30px rgba(200,110,170,.35); transition: transform .15s; }
+.to-park:hover { transform: translateY(-2px); }
+@media (max-width: 768px) { .to-park { bottom: 86px; right: 14px; padding: 9px 14px; font-size: 13px; } }
+
+/* ================= pastel touch (park owner) ================= */
+body.pastel {
+  --backdrop: #F3E6F4;
+  --panel: #FFFAFD;
+  --black: #3D2F55;
+  --line: #F4E7F1;
+  --line-2: #EBDCEB;
+  --orange: #EE7FAA;
+  --orange-deep: #D9628F;
+  --orange-tint: rgba(238,127,170,.14);
+  --purple: #9C7DEB;
+  --purple-tint: rgba(156,125,235,.14);
+  --green: #2FAF85;
+  --shadow: 0 10px 30px rgba(150,90,160,.08), 0 2px 6px rgba(150,90,160,.04);
+  background: linear-gradient(135deg, #FCE3EE 0%, #EDE3FB 50%, #DDF3EC 100%) fixed;
+}
+body.pastel .shell { box-shadow: 0 30px 80px rgba(150,90,160,.14); }
+body.pastel .card { border: 1px solid #F6E8F2; }
+body.pastel .btn { background: linear-gradient(135deg, #E97FAA, #A68BEA); }
+body.pastel .btn:hover:not(:disabled) { background: linear-gradient(135deg, #DD6F9C, #957ADF); }
+body.pastel .btn.ghost { background: #F7EDF5; color: var(--ink); }
+body.pastel .darkcard { background: linear-gradient(135deg, #4A3766, #6B4C86); }

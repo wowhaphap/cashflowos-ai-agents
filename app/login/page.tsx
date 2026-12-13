@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 // instead creates the first Admin.
 export default async function Login() {
   const me = await getCurrentUser()
-  if (me) redirect(homeFor(me))
+  if (me) redirect(me.is_admin ? '/park' : homeFor(me))
 
   const count = await userCount()
   return (

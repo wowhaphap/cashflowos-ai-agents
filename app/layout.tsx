@@ -46,6 +46,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     )
   }
 
+  // 🎠 The park is the owner's full-screen home: no menu chrome around it.
+  if (path === '/park') {
+    return <html lang="en"><body className={`${poppins.className} park-body`}>{children}</body></html>
+  }
+  const park = me.is_admin // park owner gets the pastel touch + a way back to the park
+
   const pub = toPublic(me)
   const items: NavItem[] = TABS.filter(t => canView(pub, t.key)).map(t => ({ key: t.key, href: t.href, label: t.label }))
   if (me.is_admin) items.push({ key: 'admin', href: '/admin', label: 'Admin' })
@@ -53,11 +59,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en">
-      <body className={poppins.className}>
+      <body className={park ? `${poppins.className} pastel` : poppins.className}>
         <div className="shell">
           {/* Desktop: black icon rail. Hidden on phones (BottomNav takes over ≤768px). */}
           <aside className="rail">
-            <a href="/" className="rail-logo" aria-label="43 Office home">
+            <a href={park ? '/park' : '/'} className="rail-logo" aria-label="43 Office home">
               <img src="/icons/logo-mark-white.png" alt="43 Office" />
             </a>
             <Nav items={items} pendingCount={pending} />
@@ -66,6 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </form>
           </aside>
           <div className="panel">
+            {park ? <a href="/park" className="to-park">🎠 Back to park</a> : null}
             <div className="userchip" title={me.email}>
               <span className="uc-name">{me.name || me.email}</span>
               <span className="avatar sm">{initials(me.name, me.email)}</span>
