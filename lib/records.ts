@@ -45,8 +45,45 @@ export const m = (r: Rec, k: string) => {
   return v === undefined || v === null || v === '' ? '—' : v
 }
 
-// Format a number as Hong Kong dollars for display (the Jikasei ledger's base currency).
-export const rm = (n: number) => 'HK$ ' + Number(n || 0).toLocaleString('en-HK', { maximumFractionDigits: 2 })
+// Money. The app's main currency is MYR, but amounts are NEVER auto-converted: a
+// row in another currency sets meta.currency (e.g. 'HKD') and keeps its own amount.
+// Totals are kept per currency and shown side by side ("RM 46,580 + HK$ 102,400").
+const SYMBOL: Record<string, string> = { MYR: 'RM ', HKD: 'HK$ ', SGD: 'S$ ', USD: 'US$ ' }
+const fmtNum = (n: number) => Number(n || 0).toLocaleString('en-MY', { maximumFractionDigits: 2 })
+
+/** Format a number in a currency (default MYR). */
+export const money = (n: number, ccy = 'MYR') => (SYMBOL[ccy] ?? ccy + ' ') + fmtNum(n)
+/** Format a number as Malaysian Ringgit. */
+export const rm = (n: number) => money(n, 'MYR')
+
+/** A row's currency (MYR unless meta.currency says otherwise). */
+export const curOf = (r: Pick<Rec, 'meta'>) => String(r.meta?.currency || 'MYR').toUpperCase()
+/** A row's amount in its own currency. */
+export const recMoney = (r: Pick<Rec, 'amount' | 'meta'>) => money(Number(r.amount || 0), curOf(r))
+
+export type Totals = Record<string, number>
+/** Add rows up, one total per currency. */
+export const totals = (rows: Pick<Rec, 'amount' | 'meta'>[]): Totals => {
+  const t: Totals = {}
+  for (const r of rows) t[curOf(r)] = (t[curOf(r)] ?? 0) + Number(r.amount || 0)
+  return t
+}
+/** a − b, per currency. */
+export const minus = (a: Totals, b: Totals): Totals => {
+  const t: Totals = { ...a }
+  for (const [k, v] of Object.entries(b)) t[k] = (t[k] ?? 0) - v
+  return t
+}
+/** "RM 1,000 + HK$ 102,400" (MYR first, zero currencies left out, "RM 0" when empty). */
+export const fmtTotals = (t: Totals) => {
+  const parts = Object.entries(t)
+    .filter(([, v]) => v !== 0)
+    .sort(([a], [b]) => (a === 'MYR' ? -1 : b === 'MYR' ? 1 : a.localeCompare(b)))
+    .map(([k, v]) => money(v, k))
+  return parts.length ? parts.join(' + ') : rm(0)
+}
+/** MYR-only sum, for places that need one number (non-MYR rows are left out, not converted). */
+export const sumMYR = (rows: Pick<Rec, 'amount' | 'meta'>[]) => totals(rows).MYR ?? 0
 
 // 🇸🇬 The business clock. Every "today", due date and displayed time uses
 // Singapore time (UTC+8), never the server's UTC clock.

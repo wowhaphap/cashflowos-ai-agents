@@ -1,7 +1,7 @@
 // 👉 This is your Cash In tab — money coming IN. Safe to edit the columns/labels.
 // It reads the ONE `records` table, filtered to category='cash_in'. Copy this file's
 // shape when you add your own money tab.
-import { getRecords, rm, m, todayISO } from '@/lib/records'
+import { getRecords, m, todayISO, totals, fmtTotals, recMoney } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
 import { requireTab } from '@/lib/auth'
@@ -23,8 +23,8 @@ export default async function CashIn() {
   const isOverdue = (r: (typeof rows)[number]) =>
     isWaiting(r) && !!r.due_date && r.due_date < todayISO()
 
-  const paid = rows.filter(r => !isWaiting(r)).reduce((s, r) => s + Number(r.amount || 0), 0)
-  const waiting = rows.filter(isWaiting).reduce((s, r) => s + Number(r.amount || 0), 0)
+  const paid = totals(rows.filter(r => !isWaiting(r)))
+  const waiting = totals(rows.filter(isWaiting))
 
   // Show the money still waiting first (that's what needs chasing), then the rest.
   const sorted = [...rows].sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)) || (b.due_date || '').localeCompare(a.due_date || ''))
@@ -35,9 +35,9 @@ export default async function CashIn() {
       <p className="cap">Money coming in — paid vs waiting.</p>
 
       <div className="grid">
-        <Stat label="Paid" value={rm(paid)} />
-        <Stat label="Waiting" value={rm(waiting)} yes={waiting > 0} />
-        <Stat label="Total tracked" value={rm(paid + waiting)} />
+        <Stat label="Paid" value={fmtTotals(paid)} />
+        <Stat label="Waiting" value={fmtTotals(waiting)} yes={Object.values(waiting).some(v => v > 0)} />
+        <Stat label="Total tracked" value={fmtTotals(totals(rows))} />
       </div>
 
       {all.length === 0 ? (
@@ -69,7 +69,7 @@ export default async function CashIn() {
                     <span className={`pill ${shownStatus}`}>{shownStatus}</span>
                   </td>
                   <td data-label="Date">{r.due_date || '—'}</td>
-                  <td data-label="Amount">{rm(r.amount)}{r.meta?.currency && r.meta.currency !== 'HKD' ? <div className="sub">{r.meta.currency} {Number(r.meta.original).toLocaleString('en-HK')}</div> : null}</td>
+                  <td data-label="Amount">{recMoney(r)}</td>
                 </tr>
               )
             })}

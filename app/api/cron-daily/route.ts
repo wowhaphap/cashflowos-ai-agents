@@ -1,10 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { sendMessage } from '@/lib/telegram'
-import { getRecords, getFunnel, rm, todayISO, type Rec } from '@/lib/records'
+import { getRecords, getFunnel, rm, todayISO, totals, minus, fmtTotals, type Rec, type Totals } from '@/lib/records'
 import { propose, proposeAndNotify, runAutopilot } from '@/lib/actions'
 import { SCHEDULED, type ProposalDraft } from '@/agents/registry'
-import { syncLedger, sheetSyncConfigured } from '@/lib/sheet-sync'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // THE ONE daily cron (Vercel Hobby allows 2; we ship 1, reserve the other).
@@ -36,7 +35,7 @@ function recipients(): string[] {
   return Array.from(new Set(list))
 }
 
-const sum = (rows: Rec[]) => rows.reduce((s, r) => s + Number(r.amount || 0), 0)
+const sum = (rows: Rec[]) => totals(rows)
 const PAID = new Set(['paid', 'done', 'closed', 'reversed'])
 
 export async function GET(req: Request) {
@@ -45,16 +44,12 @@ export async function GET(req: Request) {
   const authed = !!secret && req.headers.get('authorization') === `Bearer ${secret}`
   if (!authed) return new Response('forbidden', { status: 401 })
 
-  // ⓪ Pull the latest bank ledger from Google Sheets first, so the brief is fresh.
-  //    A failed sync never blocks the brief; it just uses yesterday's rows.
-  const sync = sheetSyncConfigured() ? await syncLedger() : null
-
   const today = todayISO()
   const rows = await getRecords()
 
   // ① THE MONEY ROW (mirrors the Dashboard).
-  const cashIn = sum(rows.filter((r) => r.category === 'cash_in'))
-  const cashOut = sum(rows.filter((r) => r.category === 'cash_out'))
+  const cashIn = sum(rows.filter((r) => r.category === 'cash_in' && PAID.has((r.status || '').toLowerCase())))
+  const cashOut = sum(rows.filter((r) => r.category === 'cash_out' && PAID.has((r.status || '').toLowerCase())))
   const owed = sum(rows.filter((r) => r.category === 'cash_in' && !PAID.has((r.status || '').toLowerCase())))
 
   // ① THE FUNNEL (the whole-business river) — same aggregator the Dashboard uses.
@@ -134,7 +129,6 @@ export async function GET(req: Request) {
     recipients: to.length,
     needs_yes: proposed.length,
     proposals_created: created,
-    sheet_sync: sync ? { ok: sync.ok, inserted: sync.inserted, message: sync.message } : 'not configured',
   })
 }
 
@@ -142,7 +136,7 @@ export async function GET(req: Request) {
 // deterministic, and always available (no API key required).
 function buildBrief(
   f: ReturnType<typeof getFunnel>,
-  money: { cashIn: number; cashOut: number; owed: number },
+  money: { cashIn: Totals; cashOut: Totals; owed: Totals },
   proposed: { agent_key: string; payload: any }[],
 ): string {
   const p = (i: number) => (f.pct[i] != null ? `${f.pct[i]}%` : '—')
@@ -153,10 +147,10 @@ function buildBrief(
     `✅ ${f.closed} Closed → ${p(3)} → ` +
     `🔁 ${f.nurture} Nurture`
 
-  const net = money.cashIn - money.cashOut
+  const net = minus(money.cashIn, money.cashOut)
   const moneyLine =
-    `In <b>${rm(money.cashIn)}</b> · Out <b>${rm(money.cashOut)}</b> · ` +
-    `Net <b>${rm(net)}</b> · Owed to you <b>${rm(money.owed)}</b>`
+    `In <b>${fmtTotals(money.cashIn)}</b> · Out <b>${fmtTotals(money.cashOut)}</b> · ` +
+    `Net <b>${fmtTotals(net)}</b> · Owed to you <b>${fmtTotals(money.owed)}</b>`
 
   let ask = `🙋 <b>${proposed.length}</b> waiting on your YES.`
   if (proposed.length) {

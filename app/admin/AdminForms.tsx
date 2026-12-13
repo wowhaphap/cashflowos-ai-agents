@@ -1,7 +1,7 @@
 'use client'
 import { useActionState, useState } from 'react'
 import { TABS, initials, type Level, type Perms } from '@/lib/tabs'
-import { inviteUserAction, newInviteLinkAction, saveUserAction, syncSheetAction, type AdminState } from "./actions"
+import { inviteUserAction, newInviteLinkAction, saveUserAction, type AdminState } from './actions'
 
 // ---------- the Off / View / Edit grid ----------
 function RightsGrid({ perms, disabled }: { perms: Perms; disabled?: boolean }) {
@@ -147,21 +147,5 @@ export function UserCard({ u }: { u: AdminUserRow }) {
         </div>
       ) : null}
     </div>
-  )
-}
-
-export function SyncBox({ configured }: { configured: boolean }) {
-  const [state, act, busy] = useActionState(syncSheetAction, {} as AdminState)
-  return (
-    <form action={act} className="card" style={{ marginBottom: 16 }}>
-      <p className="rowlabel" style={{ marginTop: 0 }}>Google Sheet sync</p>
-      <p className="cap" style={{ margin: '4px 0 12px' }}>
-        Jikasei ledger → Cash In, Cash Out and Events. Runs every morning by itself.
-        {configured ? '' : ' Not connected yet: the Google key is missing.'}
-      </p>
-      <button className="btn" disabled={busy || !configured}>{busy ? 'Syncing…' : 'Sync now'}</button>
-      {state.error ? <p className="login-error">{state.error}</p> : null}
-      {state.ok ? <p className="ok-note">{state.message}</p> : null}
-    </form>
   )
 }

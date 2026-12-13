@@ -290,7 +290,7 @@ export const EXECUTORS: Record<string, Executor> = {
 //    execute-once → audit) is already wired.
 // ============================================================
 import type { Rec } from '@/lib/records'
-import { rm } from '@/lib/records'
+import { rm, recMoney } from '@/lib/records'
 
 // `auto: true` = this one is 🟢 graduated (autopilot: run it, then just tell me).
 // Omitted/false = 🟡 ask first (the safe default every agent starts on).
@@ -330,10 +330,10 @@ const overdueInvoiceCheck: ScheduledCheck = {
             row_id: r.id,
             channel: 'whatsapp',
             text:
-              `Hi ${who}, a friendly reminder that ${rm(r.amount)} for "${r.title}" is now ` +
+              `Hi ${who}, a friendly reminder that ${recMoney(r)} for "${r.title}" is now ` +
               `${late} days past due. Could you let me know when it'll be settled? Thank you!`,
           },
-          text: `💸 Overdue: <b>${r.title}</b> (${rm(r.amount)}, ${late}d late). Draft a chase for you to send?`,
+          text: `💸 Overdue: <b>${r.title}</b> (${recMoney(r)}, ${late}d late). Draft a chase for you to send?`,
         }
       }),
 }

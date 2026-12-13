@@ -1,6 +1,6 @@
 import 'server-only'
 import type { Rec } from './records'
-import { rm, todayISO, daysFromTodayISO, sgDateISO, getFunnel } from './records'
+import { rm, recMoney, totals, fmtTotals, sumMYR, todayISO, daysFromTodayISO, sgDateISO, getFunnel } from './records'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Jarvis bot's HANDS. Instead of dumping your whole table into the prompt,
@@ -44,7 +44,7 @@ export const BOT_TOOLS = [
     name: 'get_funnel',
     description:
       'The whole-business funnel/pipeline: Views → Leads → Appointments → Closed → Nurture, with ' +
-      'stage-to-stage conversion %, plus total open-pipeline HK$ value. Use for "how\'s my pipeline?", ' +
+      'stage-to-stage conversion %, plus total open-pipeline RM value. Use for "how\'s my pipeline?", ' +
       '"pipeline value?", "how many leads / appointments?".',
     input_schema: { type: 'object' as const, properties: {} },
   },
@@ -111,7 +111,7 @@ export const BOT_TOOLS = [
   {
     name: 'pending_vs_won',
     description:
-      'Money split: HK$ already won (closed leads + paid cash_in) vs HK$ still pending (open pipeline + ' +
+      'Money split: RM already won (closed leads + paid cash_in) vs RM still pending (open pipeline + ' +
       'unpaid invoices), with counts. Use for "how much is pending vs won?", "what\'s in the pipeline value?".',
     input_schema: { type: 'object' as const, properties: {} },
   },
@@ -167,7 +167,9 @@ export const BOT_TOOLS = [
   },
 ]
 
-const sum = (rows: Rec[]) => rows.reduce((s, r) => s + Number(r.amount || 0), 0)
+// MYR-only number (other currencies are NEVER converted; see the *_all displays).
+const sum = (rows: Rec[]) => sumMYR(rows)
+const all = (rows: Rec[]) => fmtTotals(totals(rows))
 const PAID = new Set(['paid', 'done', 'closed', 'reversed'])
 // A lead that has left the open pipeline (won or dropped) — excluded from pipeline value.
 const CLOSED_LOST = new Set(['closed', 'nurture', 'lost', 'reversed'])
@@ -205,11 +207,12 @@ export function runBotTool(name: string, input: any, rows: Rec[]): string {
         net: cashIn - cashOut,
         owed_to_you: owed,
         display: {
-          cash_in: rm(cashIn),
-          cash_out: rm(cashOut),
-          net: rm(cashIn - cashOut),
-          owed_to_you: rm(owed),
+          cash_in: all(rows.filter(r => r.category === 'cash_in' && inWindow(r))),
+          cash_out: all(rows.filter(r => r.category === 'cash_out' && inWindow(r))),
+          net_myr_only: rm(cashIn - cashOut),
+          owed_to_you: all(rows.filter(r => r.category === 'cash_in' && !PAID.has((r.status || '').toLowerCase()))),
         },
+        note: 'Numbers are MYR only. Display strings list each currency separately; never convert HKD to MYR.',
       })
     }
 
@@ -279,11 +282,11 @@ export function runBotTool(name: string, input: any, rows: Rec[]): string {
           name: r.meta?.customer || r.title,
           stage: r.status,
           value: r.amount,
-          value_display: rm(r.amount),
+          value_display: recMoney(r),
           next: r.meta?.next || null,
           due_date: r.due_date,
         }))
-      return JSON.stringify({ count: out.length, total_value: rm(sum(pick)), leads: out })
+      return JSON.stringify({ count: out.length, total_value: all(pick), leads: out })
     }
 
     if (name === 'list_owed' || name === 'list_overdue_invoices') {
@@ -298,14 +301,14 @@ export function runBotTool(name: string, input: any, rows: Rec[]): string {
           who: r.meta?.customer || r.title,
           title: r.title,
           amount: r.amount,
-          amount_display: rm(r.amount),
+          amount_display: recMoney(r),
           due_date: r.due_date,
           days_late: r.due_date && r.due_date < today ? daysLate(r.due_date, today) : 0,
         }))
         .sort((a, b) => b.days_late - a.days_late)
       return JSON.stringify({
         count: out.length,
-        total_outstanding: rm(sum(picked)),
+        total_outstanding: all(picked),
         [onlyOverdue ? 'overdue_invoices' : 'owed']: out,
       })
     }
@@ -395,7 +398,7 @@ export function runBotTool(name: string, input: any, rows: Rec[]): string {
       const today = todayISO()
       const overdueInv = rows
         .filter(r => r.category === 'cash_in' && !PAID.has((r.status || '').toLowerCase()) && r.due_date && r.due_date < today)
-        .map(r => ({ what: r.title, who: r.meta?.customer || null, amount: rm(r.amount), days_late: daysLate(r.due_date!, today) }))
+        .map(r => ({ what: r.title, who: r.meta?.customer || null, amount: recMoney(r), days_late: daysLate(r.due_date!, today) }))
       const tasksToday = rows
         .filter(r => r.category === 'task' && !PAID.has((r.status || '').toLowerCase()) && r.due_date && r.due_date <= today)
         .map(r => ({ task: r.title, owner: r.meta?.owner || null, due_date: r.due_date }))
@@ -424,7 +427,7 @@ export function runBotTool(name: string, input: any, rows: Rec[]): string {
         name: person.meta?.customer || person.title,
         company: person.meta?.company || null,
         stage_or_status: person.status,
-        deal_value: person.category === 'lead' ? rm(person.amount) : null,
+        deal_value: person.category === 'lead' ? recMoney(person) : null,
         last_contact: person.meta?.last_contact || null,
         next_step: person.meta?.next || null,
         instruction:

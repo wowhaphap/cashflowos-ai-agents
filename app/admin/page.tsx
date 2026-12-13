@@ -1,7 +1,6 @@
 import { listUsers, requireAdmin } from '@/lib/auth'
 import { fmtDateTime } from '@/lib/records'
-import { InviteForm, SyncBox, UserCard, type AdminUserRow } from './AdminForms'
-import { sheetSyncConfigured } from '@/lib/sheet-sync'
+import { InviteForm, UserCard, type AdminUserRow } from './AdminForms'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,10 +29,7 @@ export default async function Admin() {
           <p className="rowlabel">Team ({rows.length})</p>
           {rows.map(u => <UserCard key={u.id} u={u} />)}
         </div>
-        <div>
-          <SyncBox configured={sheetSyncConfigured()} />
-          <InviteForm />
-        </div>
+        <InviteForm />
       </div>
     </>
   )

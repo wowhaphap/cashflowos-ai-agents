@@ -104,8 +104,8 @@ a:hover > .stat { transform: translateY(-2px); }
 
 /* ---- pills ---- */
 .pill { display: inline-block; font-size: 12px; padding: 3px 10px; border-radius: var(--r-pill); font-weight: 500; background: #F1F2F5; color: var(--ink-soft); white-space: nowrap; }
-.pill.open, .pill.new, .pill.contacted, .pill.waiting, .pill.active, .pill.scheduled { background: var(--purple-tint); color: #6D3FE0; }
-.pill.pending, .pill.draft, .pill.proposed, .pill.appointment { background: var(--orange-tint); color: #C2500F; }
+.pill.open, .pill.planned, .pill.new, .pill.contacted, .pill.waiting, .pill.active, .pill.scheduled { background: var(--purple-tint); color: #6D3FE0; }
+.pill.pending, .pill.unpaid, .pill.draft, .pill.proposed, .pill.appointment { background: var(--orange-tint); color: #C2500F; }
 .pill.won, .pill.done, .pill.paid, .pill.closed, .pill.filed, .pill.posted, .pill.executed, .pill.approved { background: rgba(34,160,107,.12); color: #17794F; }
 .pill.lost, .pill.overdue, .pill.rejected, .pill.failed, .pill.expired { background: rgba(229,72,77,.12); color: #C2353A; }
 .pill.nurture { background: #F1F2F5; color: var(--ink-soft); }

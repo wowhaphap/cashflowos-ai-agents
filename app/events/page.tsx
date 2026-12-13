@@ -1,7 +1,9 @@
-// Events: profit per event, from the bank ledger's Event column (Google Sheet sync).
-// Income = money in that isn't investor money. Investment is shown on its own, so a
-// cheque from an investor never looks like event profit. Profit = income − costs.
-import { getRecords, rm, type Rec } from '@/lib/records'
+// Events: one card per event (concert, fan meeting, pop-up). Shows the budget (from
+// the event's plan row, category 'event') next to what really happened (cash rows
+// tagged with meta.event). Money still waiting is shown as "to collect" / "to pay"
+// and never counted as profit until it is paid. Currencies are never converted:
+// totals are kept per currency (budgets are in MYR).
+import { getRecords, rm, recMoney, fmtTotals, minus, curOf, type Rec, type Totals } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
 import { requireTab } from '@/lib/auth'
@@ -9,52 +11,72 @@ import { requireTab } from '@/lib/auth'
 export const dynamic = 'force-dynamic'
 
 const NO_EVENT = 'No event (company overhead)'
+const WAITING = new Set(['waiting', 'unpaid', 'overdue', 'pending', 'to pay', 'to collect'])
+const isWaiting = (r: Rec) => WAITING.has((r.status || '').toLowerCase())
 const isInvestment = (r: Rec) => String(r.meta?.category || '').toLowerCase() === 'investment'
 
-type Ev = { name: string; income: number; investment: number; costs: number; rows: Rec[]; last: string }
+type Line = { item: string; cost: number; quote: number }
+type Ev = {
+  name: string
+  plan: Rec | null
+  income: Totals; investment: Totals; costs: Totals
+  toCollect: Totals; toPay: Totals
+  rows: Rec[]
+  date: string
+}
+
+const blank = (name: string): Ev => ({ name, plan: null, income: {}, investment: {}, costs: {}, toCollect: {}, toPay: {}, rows: [], date: '' })
+const add = (t: Totals, r: Rec) => { t[curOf(r)] = (t[curOf(r)] ?? 0) + Number(r.amount || 0) }
+const has = (t: Totals) => Object.values(t).some(v => v !== 0)
+const merge = (list: Totals[]) => list.reduce<Totals>((acc, t) => { for (const [k, v] of Object.entries(t)) acc[k] = (acc[k] ?? 0) + v; return acc }, {})
 
 export default async function Events() {
   await requireTab('events')
   const all = await getRecords()
-  const money = all.filter(r => r.category === 'cash_in' || r.category === 'cash_out')
 
   const map = new Map<string, Ev>()
-  for (const r of money) {
-    const name = String(r.meta?.event || '').trim() || NO_EVENT
-    const e = map.get(name) ?? { name, income: 0, investment: 0, costs: 0, rows: [], last: '' }
-    const amt = Number(r.amount || 0)
-    if (r.category === 'cash_out') e.costs += amt
-    else if (isInvestment(r)) e.investment += amt
-    else e.income += amt
-    e.rows.push(r)
-    if ((r.due_date || '') > e.last) e.last = r.due_date || ''
-    map.set(name, e)
-  }
-  const events = [...map.values()]
-    .filter(e => e.name !== NO_EVENT)
-    .sort((a, b) => b.last.localeCompare(a.last))
-  const overhead = map.get(NO_EVENT)
+  const get = (name: string) => map.get(name) ?? (map.set(name, blank(name)), map.get(name)!)
 
-  const income = events.reduce((s, e) => s + e.income, 0)
-  const costs = events.reduce((s, e) => s + e.costs, 0)
+  for (const r of all) {
+    if (r.category === 'event') {
+      const e = get(String(r.meta?.event || r.title))
+      e.plan = r
+      if (r.due_date) e.date = r.due_date
+      continue
+    }
+    if (r.category !== 'cash_in' && r.category !== 'cash_out') continue
+    const e = get(String(r.meta?.event || '').trim() || NO_EVENT)
+    if (isWaiting(r)) {
+      if (r.category === 'cash_in') add(e.toCollect, r)
+      else add(e.toPay, r)
+    } else if (r.category === 'cash_out') add(e.costs, r)
+    else if (isInvestment(r)) add(e.investment, r)
+    else add(e.income, r)
+    e.rows.push(r)
+    if (!e.plan && (r.due_date || '') > e.date) e.date = r.due_date || ''
+  }
+
+  const events = [...map.values()].filter(e => e.name !== NO_EVENT).sort((a, b) => b.date.localeCompare(a.date))
+  const overhead = map.get(NO_EVENT)
+  const sum = (k: 'income' | 'costs' | 'toCollect' | 'toPay') => merge(events.map(e => e[k]))
 
   return (
     <>
       <h1 className="ph">Events</h1>
-      <p className="cap">Profit per event, in HKD, from the Jikasei bank ledger. Tap an event to see every payment.</p>
+      <p className="cap">Budget (MYR) vs actual for every event. Amounts stay in their own currency, never converted. Tap an event to see the budget lines and every payment.</p>
 
       <div className="grid">
         <Stat label="Events" value={events.length} />
-        <Stat label="Event income" value={rm(income)} />
-        <Stat label="Event costs" value={rm(costs)} />
-        <Stat label="Event profit" value={rm(income - costs)} />
+        <Stat label="Profit so far" value={fmtTotals(minus(sum('income'), sum('costs')))} />
+        <Stat label="To collect" value={fmtTotals(sum('toCollect'))} yes={has(sum('toCollect'))} />
+        <Stat label="To pay" value={fmtTotals(sum('toPay'))} yes={has(sum('toPay'))} />
       </div>
 
-      {money.length === 0 ? (
+      {events.length === 0 && !overhead ? (
         <Empty />
       ) : (
         <>
-          <p className="rowlabel">By event, newest first</p>
+          <p className="rowlabel">By event, latest first</p>
           {events.map(e => <EventCard key={e.name} e={e} />)}
           {overhead ? (
             <>
@@ -68,39 +90,78 @@ export default async function Events() {
   )
 }
 
+function Money({ label, v, tone }: { label: string; v: number | Totals; tone?: boolean }) {
+  const neg = typeof v === 'number' ? v < 0 : Object.values(v).some(x => x < 0)
+  return <span className={`num${tone ? (neg ? ' neg' : ' pos') : ''}`}><span className="sub">{label}</span>{typeof v === 'number' ? rm(v) : fmtTotals(v)}</span>
+}
+
 function EventCard({ e }: { e: Ev }) {
-  const profit = e.income - e.costs
+  const profit = minus(e.income, e.costs)
+  const p = e.plan?.meta ?? null
+  const lines: Line[] = Array.isArray(p?.lines) ? p!.lines : []
   const rows = [...e.rows].sort((a, b) => (b.due_date || '').localeCompare(a.due_date || ''))
+  const facts = [
+    e.date ? (e.plan ? `show ${e.date}` : `last ${e.date}`) : '',
+    p?.venue, p?.client ? `client ${p.client}` : '', p?.entity,
+    has(e.investment) ? `investment ${fmtTotals(e.investment)}` : '',
+  ].filter(Boolean).join(' · ')
+
   return (
     <details className="card ev">
       <summary>
         <span>
           <b>{e.name}</b>
-          <span className="sub">{e.rows.length} payments{e.last ? ` · last ${e.last}` : ''}{e.investment ? ` · investment ${rm(e.investment)}` : ''}</span>
+          {e.plan ? <span className="pill planned" style={{ marginLeft: 8 }}>{e.plan.status}</span> : null}
+          <span className="sub">{facts}</span>
         </span>
-        <span className="num"><span className="sub">Income</span>{rm(e.income)}</span>
-        <span className="num"><span className="sub">Costs</span>{rm(e.costs)}</span>
-        <span className={`num ${profit >= 0 ? 'pos' : 'neg'}`}><span className="sub">Profit</span>{rm(profit)}</span>
+        {p ? <Money label="Budget profit" v={Number(p.budget_profit || 0)} tone /> : <Money label="Income" v={e.income} />}
+        {has(e.toCollect) || has(e.toPay) ? (
+          <span className="num"><span className="sub">To collect / to pay</span>{fmtTotals(e.toCollect)} / {fmtTotals(e.toPay)}</span>
+        ) : <Money label="Costs" v={e.costs} />}
+        <Money label="Profit so far" v={profit} tone />
       </summary>
-      <table className="tbl">
-        <thead>
-          <tr><th>Date</th><th>What</th><th>Type</th><th>Account</th><th>Amount</th></tr>
-        </thead>
-        <tbody>
-          {rows.map(r => (
-            <tr key={r.id}>
-              <td data-label="Date">{r.due_date || '—'}</td>
-              <td data-label="What">{r.title}</td>
-              <td data-label="Type">{r.meta?.category || (r.category === 'cash_in' ? 'In' : 'Out')}</td>
-              <td data-label="Account">{r.meta?.account || '—'}</td>
-              <td data-label="Amount" className={`num ${r.category === 'cash_in' ? 'pos' : 'neg'}`}>
-                {r.category === 'cash_in' ? '+' : '−'}{rm(r.amount)}
-                {r.meta?.currency && r.meta.currency !== 'HKD' ? <span className="sub">{r.meta.currency} {Number(r.meta.original).toLocaleString('en-HK')}</span> : null}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+
+      {p ? (
+        <>
+          <p className="rowlabel" style={{ padding: '0 18px' }}>
+            Budget: cost {rm(Number(p.budget_cost || 0))} · quoted {rm(Number(p.budget_income || 0))} · margin {rm(Number(p.budget_profit || 0))}
+          </p>
+          {lines.length ? (
+            <table className="tbl">
+              <thead><tr><th>Budget line</th><th>Our cost</th><th>Quoted</th><th>Margin</th></tr></thead>
+              <tbody>
+                {lines.map(l => (
+                  <tr key={l.item}>
+                    <td data-label="Budget line">{l.item}</td>
+                    <td data-label="Our cost" className="num">{rm(l.cost)}</td>
+                    <td data-label="Quoted" className="num">{rm(l.quote)}</td>
+                    <td data-label="Margin" className={`num ${l.quote - l.cost >= 0 ? 'pos' : 'neg'}`}>{rm(l.quote - l.cost)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+          {e.plan?.notes ? <p className="cap" style={{ padding: '0 18px' }}>{e.plan.notes}</p> : null}
+        </>
+      ) : null}
+
+      {rows.length ? (
+        <table className="tbl">
+          <thead><tr><th>Date</th><th>Payment</th><th>Status</th><th>Amount</th></tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.id}>
+                <td data-label="Date">{r.due_date || '—'}</td>
+                <td data-label="Payment">{r.title}{r.meta?.customer ? <span className="sub">{r.meta.customer}</span> : null}</td>
+                <td data-label="Status"><span className={`pill ${r.status}`}>{r.status}</span></td>
+                <td data-label="Amount" className={`num ${r.category === 'cash_in' ? 'pos' : 'neg'}`}>
+                  {r.category === 'cash_in' ? '+' : '−'}{recMoney(r)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p className="cap" style={{ padding: '0 18px 18px' }}>No payments yet.</p>}
     </details>
   )
 }

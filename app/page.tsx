@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getRecords, getFunnel, rm } from '@/lib/records'
+import { getRecords, getFunnel, totals, minus, fmtTotals } from '@/lib/records'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { requireTab, toPublic } from '@/lib/auth'
 import { canView, initials } from '@/lib/tabs'
@@ -28,15 +28,16 @@ export default async function Dashboard() {
   const [rows, waiting] = await Promise.all([getRecords(), seeApprovals ? proposedCount() : Promise.resolve(0)])
   const funnel = getFunnel(rows)
 
-  const sum = (cat: string, statuses?: string[]) =>
-    rows
-      .filter(r => r.category === cat && (!statuses || statuses.includes((r.status || '').toLowerCase())))
-      .reduce((s, r) => s + Number(r.amount || 0), 0)
+  // Money that hasn't moved yet (unpaid invoices / bills) is not counted as in or out.
+  const WAITING = ['waiting', 'overdue', 'unpaid', 'pending', 'to pay']
+  const waitingRow = (r: (typeof rows)[number]) => WAITING.includes((r.status || '').toLowerCase())
+  const sum = (cat: string, waiting: boolean) =>
+    rows.filter(r => r.category === cat && waitingRow(r) === waiting)
 
-  const cashIn = sum('cash_in')
-  const cashOut = sum('cash_out')
-  const net = cashIn - cashOut
-  const owed = sum('cash_in', ['waiting', 'overdue', 'unpaid', 'pending'])
+  const cashIn = totals(sum('cash_in', false))
+  const cashOut = totals(sum('cash_out', false))
+  const net = minus(cashIn, cashOut)
+  const owed = totals(sum('cash_in', true))
   const firstName = (me.name || '').split(' ')[0] || 'there'
 
   return (
@@ -52,10 +53,10 @@ export default async function Dashboard() {
             <>
               <p className="rowlabel">The Money</p>
               <div className="grid">
-                <Stat label="Cash In" value={rm(cashIn)} />
-                <Stat label="Cash Out" value={rm(cashOut)} />
-                <Stat label="Net" value={rm(net)} />
-                <Stat label="Who Owes Me" value={rm(owed)} />
+                <Stat label="Cash In" value={fmtTotals(cashIn)} />
+                <Stat label="Cash Out" value={fmtTotals(cashOut)} />
+                <Stat label="Net" value={fmtTotals(net)} />
+                <Stat label="Who Owes Me" value={fmtTotals(owed)} />
               </div>
             </>
           ) : null}
@@ -82,11 +83,11 @@ export default async function Dashboard() {
           <p className="pf-role">{me.is_admin ? 'Admin' : 'Team member'}</p>
           {seeMoney ? (
             <>
-              <p className="pf-balance">{rm(net)}</p>
+              <p className="pf-balance">{fmtTotals(net)}</p>
               <p className="pf-cap">Current net balance</p>
               <div className="pf-split">
-                <div><small>Cash in</small><b className="in">{rm(cashIn)}</b></div>
-                <div><small>Cash out</small><b className="out">{rm(cashOut)}</b></div>
+                <div><small>Cash in</small><b className="in">{fmtTotals(cashIn)}</b></div>
+                <div><small>Cash out</small><b className="out">{fmtTotals(cashOut)}</b></div>
               </div>
             </>
           ) : (
