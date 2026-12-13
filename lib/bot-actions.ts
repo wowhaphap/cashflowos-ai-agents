@@ -52,19 +52,6 @@ export const BOT_ACTION_TOOLS = [
     },
   },
   {
-    name: 'complete_task',
-    description:
-      'Mark an open task as DONE. Reversible, so it just does it (🟢). Earns the person game points. ' +
-      'Use for "done: visa pass", "finished the emcee booking", "mark task X done".',
-    input_schema: {
-      type: 'object' as const,
-      properties: {
-        task: { type: 'string', description: 'Words from the task title to find it.' },
-      },
-      required: ['task'],
-    },
-  },
-  {
     name: 'add_lead',
     description:
       'Add a new lead to the pipeline. Reversible, so it just does it (🟢) with an /undo. ' +
@@ -166,7 +153,6 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
         kind: 'receipt', amount, merchant,
         category: input?.category || undefined,
         note: 'Logged via Jarvis (typed, no photo)',
-        by_tg: chatId,
         idempotencyKey: randomUUID(),
       }
       if (amount <= thresholdRM) {
@@ -198,7 +184,6 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
         op: 'insert', category: 'task', title, status: 'open',
         due_date: input?.due_date || null,
         meta: { owner: input?.owner || undefined },
-        by_tg: chatId,
         idempotencyKey: randomUUID(),
       })
       if (!done) return JSON.stringify({ status: 'noop', message: 'Already added.' })
@@ -207,21 +192,6 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
         due_date: input?.due_date || null, undo: `/undo-${done.row.id}`,
         tell_user: 'Added it (autopilot, reversible). Offer the /undo id.',
       })
-    }
-
-    // ---- 🟢 complete_task — reversible → autopilot (earns game points). ----
-    if (name === 'complete_task') {
-      const q = String(input?.task || '').toLowerCase().trim()
-      const open = rows.filter(r => r.category === 'task' && !['done', 'closed'].includes((r.status || '').toLowerCase()))
-      const matches = q ? open.filter(r => r.title.toLowerCase().includes(q)) : []
-      if (matches.length === 0) return JSON.stringify({ status: 'not_found', message: `No open task matching "${input?.task}".` })
-      if (matches.length > 1) {
-        return JSON.stringify({ status: 'ambiguous', message: 'Which task?', candidates: matches.slice(0, 5).map(r => ({ id: r.id, title: r.title, due: r.due_date })) })
-      }
-      const t = matches[0]
-      const done = await runAutopilot('complete-task', { op: 'update', record_id: t.id, status: 'done', by_tg: chatId, idempotencyKey: `complete-task:${t.id}` })
-      if (!done) return JSON.stringify({ status: 'noop', message: 'That task was already marked done.' })
-      return JSON.stringify({ status: 'done', zone: 'green', record_id: t.id, task: t.title, tell_user: 'Marked done. Points were added to their game score.' })
     }
 
     // ---- 🟢 add_lead — reversible → autopilot. ----
@@ -234,7 +204,6 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
         amount: Number.isFinite(value) ? value : 0,
         status: input?.stage || 'new',
         meta: { customer: nm, source: input?.source || undefined },
-        by_tg: chatId,
         idempotencyKey: randomUUID(),
       })
       if (!done) return JSON.stringify({ status: 'noop', message: 'Already added.' })
@@ -253,7 +222,7 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
       const row = await proposeAndNotify({
         agentKey: 'log-cash-in',
         idempotencyKey: randomUUID(),
-        payload: { op: 'insert', category: 'cash_in', title: source || 'Income', amount, status: 'pending', meta: { customer: input?.customer || undefined }, by_tg: chatId },
+        payload: { op: 'insert', category: 'cash_in', title: source || 'Income', amount, status: 'pending', meta: { customer: input?.customer || undefined } },
         chatId,
         text: `💰 Log income <b>${rm(amount)}</b>${source ? ` from ${source}` : ''}? (Approve to add to Cash In.)`,
       })
@@ -275,7 +244,7 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
       const row = await proposeAndNotify({
         agentKey: 'mark-paid',
         idempotencyKey: randomUUID(),
-        payload: { op: 'update', record_id: inv.id, status: 'paid', by_tg: chatId },
+        payload: { op: 'update', record_id: inv.id, status: 'paid' },
         chatId,
         text: `💰 Mark <b>${inv.title}</b> (${rm(inv.amount)}) as <b>PAID</b>? (Approve to confirm.)`,
       })
@@ -300,7 +269,7 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
       const row = await proposeAndNotify({
         agentKey: 'lead-status',
         idempotencyKey: randomUUID(),
-        payload: { op: 'update', record_id: lead.id, status: stage, by_tg: chatId },
+        payload: { op: 'update', record_id: lead.id, status: stage },
         chatId,
         text: `🎯 Move <b>${lead.meta?.customer || lead.title}</b> to <b>${stage}</b>? (Approve to update the pipeline.)`,
       })

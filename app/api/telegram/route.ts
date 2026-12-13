@@ -18,7 +18,6 @@ import { BOT_ACTION_TOOLS, ACTION_TOOL_NAMES, runBotAction } from '@/lib/bot-act
 import { SCHEDULED } from '@/agents/registry'
 import { jarvisIdentity, jarvisName } from '@/jarvis/config'
 import { logRun } from '@/lib/runs'
-import { decideRedemption } from '@/lib/game'
 import { allowedCategories, getUserByTelegram, userCount } from '@/lib/auth'
 import { TABS, canEdit, canView, type Perms, type TabKey } from '@/lib/tabs'
 
@@ -61,7 +60,6 @@ const notLinked = (id: unknown) =>
 const ACTION_TAB: Record<string, TabKey> = {
   log_expense: 'cash-out',
   add_task: 'tasks',
-  complete_task: 'tasks',
   add_lead: 'leads',
   log_cash_in: 'cash-in',
   mark_invoice_paid: 'cash-in',
@@ -172,21 +170,6 @@ async function handleCallback(cb: any): Promise<Response> {
     await answerCallbackQuery(cbId, `Not authorized (your id: ${fromId})`)
     return Response.json({ ok: true })
   }
-  // ---- Team game: reward redemption buttons (admins only). ----
-  if (data.startsWith('rdy:') || data.startsWith('rdn:')) {
-    if (!who.isAdmin) {
-      await answerCallbackQuery(cbId, 'Only admins can approve rewards.')
-      return Response.json({ ok: true })
-    }
-    const approve = data.startsWith('rdy:')
-    const me = await getUserByTelegram(fromId)
-    const r = await decideRedemption(Number(data.slice(4)), approve, me?.id ?? null)
-    await answerCallbackQuery(cbId, r ? (approve ? 'Approved ✅' : 'Rejected ❌') : 'Already handled.')
-    if (chatId && messageId) await editMessageReplyMarkup(chatId, messageId)
-    if (r && chatId) await sendMessage(chatId, `${approve ? '✅ Approved' : '❌ Rejected'}: ${r.reward_name} (${r.cost} pts).`)
-    return Response.json({ ok: true })
-  }
-
   if (!canEdit(who, 'approvals')) {
     await answerCallbackQuery(cbId, 'You can view but not approve. Ask an admin.')
     return Response.json({ ok: true })

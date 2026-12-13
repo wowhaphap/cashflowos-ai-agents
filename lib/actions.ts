@@ -5,7 +5,6 @@ import { rm } from './records'
 import { logRun } from './runs'
 import { sendWithButtons, editMessageReplyMarkup, type InlineKeyboard } from './telegram'
 import { EXECUTORS } from '@/agents/registry'
-import { awardForAction } from './game'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Human-In-The-Loop heart. Every action a robot wants to take passes through
@@ -125,7 +124,6 @@ export async function executeClaimed(
     if (!executor) throw new Error(`no executor registered for "${row.agent_key}"`)
     const result = await executor(row.payload)
     await markExecuted(row.id, result)
-    await awardForAction(row, result) // team game: points to whoever asked (never throws)
     return { ok: true, result }
   } catch (e: any) {
     const msg = String(e?.message || e)

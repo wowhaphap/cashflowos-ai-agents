@@ -5,9 +5,6 @@ import { requireTab, toPublic } from '@/lib/auth'
 import { canView, initials } from '@/lib/tabs'
 import FunnelBar from '@/app/_components/FunnelBar'
 import Stat from '@/app/_components/Stat'
-import Stage3D from '@/app/_components/Stage3D'
-import Leaderboard from '@/app/game/Leaderboard'
-import { getPlayers, stageEvents } from '@/lib/game'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,13 +25,7 @@ export default async function Dashboard() {
   const seeMoney = canView(pub, 'cash-in') && canView(pub, 'cash-out')
   const seeApprovals = canView(pub, 'approvals')
 
-  const [rows, waiting, players] = await Promise.all([
-    getRecords(),
-    seeApprovals ? proposedCount() : Promise.resolve(0),
-    getPlayers().catch(() => []),
-  ])
-  const stage = stageEvents(rows).map(({ name, date, pct, tasks, pay, ms }) => ({ name, date, pct, tasks, pay, ms }))
-  const mine = players.find(p => p.id === me.id)
+  const [rows, waiting] = await Promise.all([getRecords(), seeApprovals ? proposedCount() : Promise.resolve(0)])
   const funnel = getFunnel(rows)
 
   // Money that hasn't moved yet (unpaid invoices / bills) is not counted as in or out.
@@ -52,21 +43,7 @@ export default async function Dashboard() {
   return (
     <>
       <h1 className="ph">Dashboard</h1>
-      <p className="cap">Hi {firstName}. Your event stage, your points, the money, and what needs your YES.</p>
-
-      <Stage3D events={stage} />
-
-      <div className="game-row">
-        <div className="card pad mypts">
-          <p className="card-title">My points</p>
-          <p className="mypts-big">{(mine?.balance ?? 0).toLocaleString()}<small> pts to spend</small></p>
-          <p className="mypts-lvl">Level {mine?.level ?? 1}<span>{mine?.into ?? 0} / {mine?.size ?? 200} to level {(mine?.level ?? 1) + 1}</span></p>
-          <div className="stage3d-bar"><span style={{ width: `${Math.round(((mine?.into ?? 0) / (mine?.size ?? 200)) * 100)}%` }} /></div>
-          <p className="mypts-sub">This week +{mine?.week ?? 0} · All time {mine?.earned ?? 0}</p>
-          <Link href="/rewards" className="btn" style={{ marginTop: 14, display: 'inline-block' }}>Rewards shop ›</Link>
-        </div>
-        <Leaderboard players={players.map(({ id, name, week, earned, level }) => ({ id, name, week, earned, level }))} meId={me.id} />
-      </div>
+      <p className="cap">Hi {firstName}. The river, the money, and what needs your YES.</p>
 
       <div className="dash">
         <div className="dash-main">

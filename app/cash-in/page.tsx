@@ -4,9 +4,7 @@
 import { getRecords, m, todayISO, totals, fmtTotals, recMoney } from '@/lib/records'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
-import { requireTab, toPublic } from '@/lib/auth'
-import { canEdit } from '@/lib/tabs'
-import { DoneButton } from '@/app/game/GameForms'
+import { requireTab } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +14,6 @@ const WAITING = ['waiting', 'unpaid', 'overdue', 'pending']
 
 export default async function CashIn() {
   const me = await requireTab('cash-in')
-  const edit = canEdit(toPublic(me), 'cash-in')
   const all = await getRecords()
   const rows = all.filter(r => r.category === 'cash_in')
 
@@ -56,7 +53,6 @@ export default async function CashIn() {
               <th>Status</th>
               <th>Date</th>
               <th>Amount</th>
-              {edit ? <th></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -74,7 +70,6 @@ export default async function CashIn() {
                   </td>
                   <td data-label="Date">{r.due_date || '—'}</td>
                   <td data-label="Amount">{recMoney(r)}</td>
-                  {edit ? <td data-label="">{isWaiting(r) ? <DoneButton id={r.id} label="Mark paid" /> : null}</td> : null}
                 </tr>
               )
             })}
