@@ -4,6 +4,7 @@ import { sendMessage } from '@/lib/telegram'
 import { getRecords, getFunnel, rm, todayISO, type Rec } from '@/lib/records'
 import { propose, proposeAndNotify, runAutopilot } from '@/lib/actions'
 import { SCHEDULED, type ProposalDraft } from '@/agents/registry'
+import { syncLedger, sheetSyncConfigured } from '@/lib/sheet-sync'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // THE ONE daily cron (Vercel Hobby allows 2; we ship 1, reserve the other).
@@ -43,6 +44,10 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim()
   const authed = !!secret && req.headers.get('authorization') === `Bearer ${secret}`
   if (!authed) return new Response('forbidden', { status: 401 })
+
+  // ⓪ Pull the latest bank ledger from Google Sheets first, so the brief is fresh.
+  //    A failed sync never blocks the brief; it just uses yesterday's rows.
+  const sync = sheetSyncConfigured() ? await syncLedger() : null
 
   const today = todayISO()
   const rows = await getRecords()
@@ -129,6 +134,7 @@ export async function GET(req: Request) {
     recipients: to.length,
     needs_yes: proposed.length,
     proposals_created: created,
+    sheet_sync: sync ? { ok: sync.ok, inserted: sync.inserted, message: sync.message } : 'not configured',
   })
 }
 

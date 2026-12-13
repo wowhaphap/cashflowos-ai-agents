@@ -331,3 +331,20 @@ a:hover > .stat { transform: translateY(-2px); }
 @keyframes ms-rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes ms-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (min-width: 769px) { .ms-backdrop { display: none !important; } }
+
+/* ---------- small second line under a table cell (event, original currency) ---------- */
+.sub { display: block; font-size: 12px; color: var(--ink-faint); margin-top: 3px; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos { color: #17794F; }
+.neg { color: #C2410C; }
+.ev { margin-bottom: 10px; }
+.ev summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: 1fr repeat(3, minmax(110px, auto)); gap: 12px; align-items: center; padding: 16px 18px; }
+.ev summary::-webkit-details-marker { display: none; }
+.ev summary b { font-weight: 600; }
+.ev .tbl { margin: 0; box-shadow: none; }
+@media (max-width: 760px) {
+  .tbl td { flex-wrap: wrap; }
+  .tbl td .sub { flex-basis: 100%; text-align: right; }
+  .ev summary { grid-template-columns: 1fr 1fr; }
+  .ev summary > :first-child { grid-column: 1 / -1; }
+}

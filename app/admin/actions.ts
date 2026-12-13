@@ -91,3 +91,14 @@ export async function newInviteLinkAction(_: AdminState, f: FormData): Promise<A
   const link = await inviteLink(id)
   return { ok: true, message: 'New link ready. When they open it they set a new password; old links stop working.', link }
 }
+
+export async function syncSheetAction(_prev: AdminState, _f: FormData): Promise<AdminState> {
+  if (!(await adminOnly())) return { error: 'Admins only.' }
+  const { syncLedger } = await import('@/lib/sheet-sync')
+  const r = await syncLedger()
+  if (r.ok) {
+    for (const p of ['/', '/cash-in', '/cash-out', '/events']) revalidatePath(p)
+    return { ok: true, message: r.message }
+  }
+  return { error: r.message }
+}

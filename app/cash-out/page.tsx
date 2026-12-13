@@ -57,6 +57,7 @@ export default async function CashOut() {
               <tr key={r.id}>
                 <td data-label="What">
                   {r.title}
+                  {r.meta?.event ? <div className="sub">{r.meta.event}</div> : null}
                   {r.meta?.auto_filed ? (
                     <span className="pill filed" style={{ marginLeft: 8 }}>🤖 auto-filed</span>
                   ) : null}
@@ -66,7 +67,7 @@ export default async function CashOut() {
                   <span className={`pill ${r.status || '—'}`}>{r.status || '—'}</span>
                 </td>
                 <td data-label="Date">{r.due_date || '—'}</td>
-                <td data-label="Amount">{rm(r.amount)}</td>
+                <td data-label="Amount">{rm(r.amount)}{r.meta?.currency && r.meta.currency !== 'HKD' ? <div className="sub">{r.meta.currency} {Number(r.meta.original).toLocaleString('en-HK')}</div> : null}</td>
               </tr>
             ))}
           </tbody>

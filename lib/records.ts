@@ -45,8 +45,8 @@ export const m = (r: Rec, k: string) => {
   return v === undefined || v === null || v === '' ? '—' : v
 }
 
-// Format a number as Malaysian Ringgit for display.
-export const rm = (n: number) => 'RM ' + Number(n || 0).toLocaleString('en-MY')
+// Format a number as Hong Kong dollars for display (the Jikasei ledger's base currency).
+export const rm = (n: number) => 'HK$ ' + Number(n || 0).toLocaleString('en-HK', { maximumFractionDigits: 2 })
 
 // 🇸🇬 The business clock. Every "today", due date and displayed time uses
 // Singapore time (UTC+8), never the server's UTC clock.

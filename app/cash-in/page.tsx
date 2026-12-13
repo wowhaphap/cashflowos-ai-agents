@@ -27,7 +27,7 @@ export default async function CashIn() {
   const waiting = rows.filter(isWaiting).reduce((s, r) => s + Number(r.amount || 0), 0)
 
   // Show the money still waiting first (that's what needs chasing), then the rest.
-  const sorted = [...rows].sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)))
+  const sorted = [...rows].sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)) || (b.due_date || '').localeCompare(a.due_date || ''))
 
   return (
     <>
@@ -51,7 +51,7 @@ export default async function CashIn() {
               <th>What</th>
               <th>From</th>
               <th>Status</th>
-              <th>Due</th>
+              <th>Date</th>
               <th>Amount</th>
             </tr>
           </thead>
@@ -63,13 +63,13 @@ export default async function CashIn() {
               const shownStatus = overdue ? 'overdue' : (r.status || '—')
               return (
                 <tr key={r.id}>
-                  <td data-label="What">{r.title}</td>
+                  <td data-label="What">{r.title}{r.meta?.event ? <div className="sub">{r.meta.event}</div> : null}</td>
                   <td data-label="From">{m(r, 'customer')}</td>
                   <td data-label="Status">
                     <span className={`pill ${shownStatus}`}>{shownStatus}</span>
                   </td>
-                  <td data-label="Due">{r.due_date || '—'}</td>
-                  <td data-label="Amount">{rm(r.amount)}</td>
+                  <td data-label="Date">{r.due_date || '—'}</td>
+                  <td data-label="Amount">{rm(r.amount)}{r.meta?.currency && r.meta.currency !== 'HKD' ? <div className="sub">{r.meta.currency} {Number(r.meta.original).toLocaleString('en-HK')}</div> : null}</td>
                 </tr>
               )
             })}
